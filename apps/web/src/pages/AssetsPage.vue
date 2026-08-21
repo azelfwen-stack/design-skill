@@ -78,7 +78,7 @@ function typeLabel(type: string): string {
 function actionLabel(asset: AssetSummary): string {
   if (asset.key === 'education-light') return '复制为草稿'
   if (asset.type === 'base_component') return '进入编辑器（一期暂未开放）'
-  if (asset.type === 'profile') return '查看档案（一期暂未开放）'
+  if (asset.type === 'profile') return '查看档案'
   return '一期暂未开放'
 }
 </script>
@@ -92,7 +92,7 @@ function actionLabel(asset: AssetSummary): string {
           <h1>资产中心</h1>
           <p>管理可编辑、可发布、可被 Skill 调用的设计资产</p>
         </div>
-        <AppButton type="primary" disabled>新建 Design Profile（一期暂未开放）</AppButton>
+        <AppButton type="primary" @click="window.location.hash = '#/profiles'">新建 Design Profile</AppButton>
       </header>
     </template>
 
@@ -105,7 +105,7 @@ function actionLabel(asset: AssetSummary): string {
         <SdTreeItem :active="selectedType === 'icon_map'" @click="selectedType = 'icon_map'">图标映射</SdTreeItem>
         <SdTreeItem :active="selectedType === 'pattern'" @click="selectedType = 'pattern'">页面模式</SdTreeItem>
         <p>后续能力</p>
-        <SdTreeItem disabled>Design Profile · 一期暂未开放</SdTreeItem>
+        <SdTreeItem @click="window.location.hash = '#/profiles'">Design Profile</SdTreeItem>
       </nav>
     </template>
 

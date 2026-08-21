@@ -59,6 +59,14 @@ export function createDatabase(filename: string): AssetPlatformDatabase {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS design_profile_drafts (
+      profile_id TEXT PRIMARY KEY REFERENCES design_profiles(id),
+      manifest_json TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_by TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS design_profile_versions (
       id TEXT PRIMARY KEY,
       profile_id TEXT NOT NULL REFERENCES design_profiles(id),

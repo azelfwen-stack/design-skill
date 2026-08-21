@@ -15,6 +15,7 @@ export type AssetSummary = {
   key: string
   lastUpdated: string | null
   latestPublishedVersion: string | null
+  latestPublishedVersionId: string | null
   name: string
   referenceCount: number
   type: string
@@ -24,6 +25,45 @@ export type PublishedThemeVersion = {
   assetId: string
   assetKey: string
   version: string
+}
+
+export type ProfileManifest = {
+  assets: Array<{ assetKey: string; assetVersionId: string; version: string }>
+}
+
+export type ProfileSummary = {
+  id: string
+  manifest: ProfileManifest | null
+  name: string
+  profileKey: string
+  status: 'draft' | 'published'
+  updatedAt: string | null
+  version: string | null
+}
+
+export type ProfileDraftResponse = {
+  manifest: ProfileManifest
+  profileId: string
+  profileKey: string
+  revision: number
+  updatedAt: string
+}
+
+export type ProfileVersionResponse = {
+  createdAt: string
+  manifest: ProfileManifest
+  name: string
+  profileId: string
+  profileKey: string
+  status: 'published'
+  version: string
+}
+
+export type ProfileAssetSelection = {
+  baseComponentVersionId: string
+  iconMapVersionId: string
+  patternVersionIds: string[]
+  themeVersionId: string
 }
 
 export class ApiError extends Error {
@@ -77,6 +117,40 @@ export function publishDraft(draftId: string, version: string): Promise<Publishe
     body: JSON.stringify({ version }),
     method: 'POST',
   })
+}
+
+export async function listProfiles(): Promise<ProfileSummary[]> {
+  const response = await request<{ items: ProfileSummary[] }>('/api/v1/profiles')
+  return response.items
+}
+
+export function createProfile(profileKey: string, name: string): Promise<{ profileId: string; profileKey: string; revision: number }> {
+  return request('/api/v1/profiles', {
+    body: JSON.stringify({ name, profileKey }),
+    method: 'POST',
+  })
+}
+
+export function saveProfileDraft(
+  profileId: string,
+  revision: number,
+  selection: ProfileAssetSelection,
+): Promise<ProfileDraftResponse> {
+  return request(`/api/v1/profiles/${encodeURIComponent(profileId)}/draft`, {
+    body: JSON.stringify({ ...selection, revision }),
+    method: 'PATCH',
+  })
+}
+
+export function publishProfile(profileId: string, version: string): Promise<ProfileVersionResponse> {
+  return request(`/api/v1/profiles/${encodeURIComponent(profileId)}/publish`, {
+    body: JSON.stringify({ version }),
+    method: 'POST',
+  })
+}
+
+export function getProfileVersion(profileKey: string, version: string): Promise<ProfileVersionResponse> {
+  return request(`/api/v1/profiles/${encodeURIComponent(profileKey)}/versions/${encodeURIComponent(version)}`)
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

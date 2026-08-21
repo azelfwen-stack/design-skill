@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { getProfileVersion, type ProfileVersionResponse } from '../services/api.js'
+import AppButton from '../ui/AppButton.vue'
+import SdSideLayout from '../ui/SdSideLayout.vue'
+import SdTreeItem from '../ui/SdTreeItem.vue'
+
+const props = defineProps<{ profileKey: string; version: string }>()
+const errorMessage = ref('')
+const profile = ref<ProfileVersionResponse>()
+const requestValue = computed(() => profile.value ? JSON.stringify({ designProfile: `${profile.value.profileKey}@${profile.value.version}` }, null, 2) : '')
+const lockfileValue = computed(() => profile.value ? JSON.stringify({
+  designProfile: `${profile.value.profileKey}@${profile.value.version}`,
+  assets: profile.value.manifest.assets,
+}, null, 2) : '')
+
+onMounted(() => void load())
+
+async function load() {
+  errorMessage.value = ''
+  try {
+    profile.value = await getProfileVersion(props.profileKey, props.version)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '档案版本暂不可用。'
+  }
+}
+
+async function copyRequestValue() {
+  if (requestValue.value) await navigator.clipboard?.writeText(requestValue.value)
+}
+</script>
+
+<template>
+  <SdSideLayout class="profile-version-page">
+    <template #top>
+      <header class="profile-version-page__header">
+        <div><p class="profile-version-page__eyebrow">Design Profile</p><h1>{{ profile ? `${profile.profileKey}@${profile.version}` : '档案详情' }}</h1><p>已发布 · 只读版本</p></div>
+        <AppButton :disabled="!profile" @click="copyRequestValue">复制调用值</AppButton>
+      </header>
+    </template>
+    <template #left><nav class="profile-version-page__tree" aria-label="档案导航"><SdTreeItem @click="window.location.hash = '#/profiles'">Design Profile</SdTreeItem><SdTreeItem active>版本详情</SdTreeItem></nav></template>
+    <p v-if="errorMessage" class="profile-version-page__error">{{ errorMessage }}</p>
+    <main v-else-if="profile" class="profile-version-page__content">
+      <section class="profile-version-page__card"><h2>锁定资产清单</h2><dl><template v-for="asset in profile.manifest.assets" :key="asset.assetVersionId"><dt>{{ asset.assetKey }}</dt><dd>{{ asset.assetKey }}@{{ asset.version }}</dd></template><dt>发布日期</dt><dd>{{ profile.createdAt }}</dd><dt>发布人</dt><dd>demo-admin</dd></dl></section>
+      <section class="profile-version-page__card"><h2>Skill 请求参数</h2><pre>{{ requestValue }}</pre></section>
+      <section class="profile-version-page__card"><h2>design-profile.lock.json</h2><pre>{{ lockfileValue }}</pre></section>
+    </main>
+    <template #right><aside class="profile-version-page__context"><strong>版本状态</strong><p>此 manifest 已发布，不能修改或删除。</p><p>Skill Context 将在后续阶段通过 API 提供。</p></aside></template>
+  </SdSideLayout>
+</template>
+
+<style scoped>
+.profile-version-page__header { align-items: center; display: flex; height: 100%; justify-content: space-between; padding: 0 var(--space-6); }.profile-version-page__eyebrow, h1, h2, p { margin: 0; }.profile-version-page__eyebrow { color: var(--el-color-primary); font-size: 12px; }h1 { font-size: 18px; line-height: 1.2; }h1 + p { color: var(--el-text-color-regular); font-size: 12px; margin-top: var(--space-1); }.profile-version-page__tree, .profile-version-page__context { padding: var(--space-4); }.profile-version-page__context p { color: var(--el-text-color-regular); font-size: 12px; margin-top: var(--space-2); }.profile-version-page__content { display: grid; gap: var(--space-4); }.profile-version-page__card { background: var(--app-surface); border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base); padding: var(--space-4); }.profile-version-page__card h2 { font-size: 14px; margin-bottom: var(--space-3); }dl { display: grid; gap: var(--space-2); grid-template-columns: 180px 1fr; margin: 0; }dt { color: var(--el-text-color-regular); }dd { margin: 0; }pre { background: var(--el-fill-color-light); border-radius: var(--el-border-radius-base); margin: 0; overflow: auto; padding: var(--space-3); }.profile-version-page__error { color: var(--el-color-danger); }
+</style>

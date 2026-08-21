@@ -8,6 +8,7 @@ type AssetRow = {
   asset_key: string
   name: string
   latest_published_version: string | null
+  latest_published_version_id: string | null
   last_updated: string | null
   reference_count: number
   draft_count: number
@@ -45,6 +46,14 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
           LIMIT 1
         ) AS latest_published_version,
         (
+          SELECT id
+          FROM asset_versions
+          WHERE asset_versions.asset_id = assets.id
+            AND asset_versions.status = 'published'
+          ORDER BY asset_versions.created_at DESC, asset_versions.version DESC
+          LIMIT 1
+        ) AS latest_published_version_id,
+        (
           SELECT COUNT(*)
           FROM asset_drafts
           WHERE asset_drafts.asset_id = assets.id
@@ -71,6 +80,7 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
         key: asset.asset_key,
         lastUpdated: asset.last_updated,
         latestPublishedVersion: asset.latest_published_version,
+        latestPublishedVersionId: asset.latest_published_version_id,
         name: asset.name,
         referenceCount: asset.reference_count,
         type: asset.type,
