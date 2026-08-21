@@ -28,6 +28,18 @@ export function createDatabase(filename: string): AssetPlatformDatabase {
     );
     CREATE INDEX IF NOT EXISTS asset_versions_asset_status_idx
       ON asset_versions(asset_id, status);
+    CREATE TRIGGER IF NOT EXISTS asset_versions_reject_published_update
+      BEFORE UPDATE ON asset_versions
+      WHEN OLD.status = 'published'
+    BEGIN
+      SELECT RAISE(ABORT, 'published asset versions are immutable');
+    END;
+    CREATE TRIGGER IF NOT EXISTS asset_versions_reject_published_delete
+      BEFORE DELETE ON asset_versions
+      WHEN OLD.status = 'published'
+    BEGIN
+      SELECT RAISE(ABORT, 'published asset versions are immutable');
+    END;
 
     CREATE TABLE IF NOT EXISTS asset_drafts (
       id TEXT PRIMARY KEY,
@@ -58,6 +70,18 @@ export function createDatabase(filename: string): AssetPlatformDatabase {
     );
     CREATE INDEX IF NOT EXISTS design_profile_versions_profile_status_idx
       ON design_profile_versions(profile_id, status);
+    CREATE TRIGGER IF NOT EXISTS design_profile_versions_reject_published_update
+      BEFORE UPDATE ON design_profile_versions
+      WHEN OLD.status = 'published'
+    BEGIN
+      SELECT RAISE(ABORT, 'published design profile versions are immutable');
+    END;
+    CREATE TRIGGER IF NOT EXISTS design_profile_versions_reject_published_delete
+      BEFORE DELETE ON design_profile_versions
+      WHEN OLD.status = 'published'
+    BEGIN
+      SELECT RAISE(ABORT, 'published design profile versions are immutable');
+    END;
 
     CREATE TABLE IF NOT EXISTS audit_logs (
       id TEXT PRIMARY KEY,
