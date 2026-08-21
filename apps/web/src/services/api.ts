@@ -20,11 +20,18 @@ export type AssetSummary = {
   type: string
 }
 
+export type PublishedThemeVersion = {
+  assetId: string
+  assetKey: string
+  version: string
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly code: string,
     readonly status: number,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message)
   }
@@ -61,6 +68,17 @@ export function saveDraft(
   })
 }
 
+export function validateDraft(draftId: string): Promise<{ valid: true }> {
+  return request(`/api/v1/drafts/${encodeURIComponent(draftId)}/validate`, { method: 'POST' })
+}
+
+export function publishDraft(draftId: string, version: string): Promise<PublishedThemeVersion> {
+  return request(`/api/v1/drafts/${encodeURIComponent(draftId)}/publish`, {
+    body: JSON.stringify({ version }),
+    method: 'POST',
+  })
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -70,11 +88,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options.headers,
     },
   })
-  const body = await response.json() as T | { code?: string; message?: string }
+  const body = await response.json() as T | { code?: string; details?: Record<string, unknown>; message?: string }
 
   if (!response.ok) {
-    const error = body as { code?: string; message?: string }
-    throw new ApiError(error.message ?? 'Request failed.', error.code ?? 'REQUEST_FAILED', response.status)
+    const error = body as { code?: string; details?: Record<string, unknown>; message?: string }
+    throw new ApiError(error.message ?? 'Request failed.', error.code ?? 'REQUEST_FAILED', response.status, error.details)
   }
   return body as T
 }

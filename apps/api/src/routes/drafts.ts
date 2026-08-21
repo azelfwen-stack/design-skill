@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { validateEducationLightAppButtonPayload } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
+import { publishDraft, validateDraftForPublish } from '../services/publish-service.js'
 
 type DraftRow = {
   id: string
@@ -69,6 +70,21 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
 
     return toDraftResponse(findDraft(db, draftId)!)
   })
+
+  server.post('/api/v1/drafts/:draftId/validate', (request, reply) => {
+    const { draftId } = request.params as { draftId: string }
+    const result = validateDraftForPublish(db, draftId)
+    if (!result.valid) return reply.code(result.error.statusCode).send(toErrorResponse(result.error))
+    return { valid: true }
+  })
+
+  server.post('/api/v1/drafts/:draftId/publish', (request, reply) => {
+    const { draftId } = request.params as { draftId: string }
+    const body = (request.body ?? {}) as { version?: unknown }
+    const result = publishDraft(db, draftId, body.version, actorId(request.headers['x-actor-id']))
+    if ('error' in result) return reply.code(result.error.statusCode).send(toErrorResponse(result.error))
+    return reply.code(201).send(result.published)
+  })
 }
 
 function findDraft(db: AssetPlatformDatabase, draftId: string): DraftRow | undefined {
@@ -99,4 +115,11 @@ function toDraftResponse(draft: DraftRow) {
 
 function actorId(actorHeader: string | string[] | undefined): string {
   return typeof actorHeader === 'string' && actorHeader.trim() ? actorHeader : 'demo-admin'
+}
+
+function toErrorResponse(error: { code: string; details?: Record<string, unknown>; message: string }) {
+  return error.details ? { code: error.code, message: error.message, details: error.details } : {
+    code: error.code,
+    message: error.message,
+  }
 }

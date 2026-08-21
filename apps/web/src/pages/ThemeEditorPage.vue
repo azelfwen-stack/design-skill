@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ListPageFixture from '../preview/ListPageFixture.vue'
+import { publishDraft, validateDraft } from '../services/api.js'
 import { useEditorStore, type ThemePayload } from '../stores/editor.js'
 import AppButton from '../ui/AppButton.vue'
+import AppInput from '../ui/AppInput.vue'
 import AppSelect from '../ui/AppSelect.vue'
 import SdColorField from '../ui/SdColorField.vue'
 import SdNumberField from '../ui/SdNumberField.vue'
@@ -12,6 +14,11 @@ import SdTreeItem from '../ui/SdTreeItem.vue'
 
 const props = defineProps<{ draftId: string }>()
 const editor = useEditorStore()
+const isPublishDialogOpen = ref(false)
+const isPublishing = ref(false)
+const publishError = ref('')
+const publishedVersion = ref('')
+const publishVersion = ref('0.1.1')
 
 const heightOptions = [
   { label: '32 px', value: 32 },
@@ -55,6 +62,39 @@ onBeforeUnmount(() => {
 function updateNumber(field: 'horizontalPadding' | 'iconGap' | 'radius', value: number) {
   editor.updateField(field, value)
 }
+
+function openPublishDialog() {
+  publishError.value = ''
+  publishedVersion.value = ''
+  isPublishDialogOpen.value = true
+}
+
+async function publish(): Promise<void> {
+  publishError.value = ''
+  publishedVersion.value = ''
+  if (!publishVersion.value.trim()) {
+    publishError.value = '请输入要发布的版本号。'
+    return
+  }
+
+  isPublishing.value = true
+  try {
+    if (editor.hasUnsavedChanges) {
+      await editor.saveNow()
+      if (editor.hasUnsavedChanges) {
+        publishError.value = editor.errorMessage || '请先保存草稿后再发布。'
+        return
+      }
+    }
+    await validateDraft(editor.draftId)
+    const published = await publishDraft(editor.draftId, publishVersion.value.trim())
+    publishedVersion.value = published.version
+  } catch (error) {
+    publishError.value = error instanceof Error ? error.message : '发布失败，请重试。'
+  } finally {
+    isPublishing.value = false
+  }
+}
 </script>
 
 <template>
@@ -70,7 +110,7 @@ function updateNumber(field: 'horizontalPadding' | 'iconGap' | 'radius', value: 
           <span class="theme-editor__draft-status"><i />{{ editorStatus }}</span>
           <span class="theme-editor__unsaved-status">{{ unsavedStatus }}</span>
           <AppButton :loading="editor.isSaving" :disabled="!editor.isEditable || !editor.hasUnsavedChanges" @click="editor.saveNow">保存草稿</AppButton>
-          <AppButton type="primary" disabled>发布功能将在 1.1 开放</AppButton>
+          <AppButton type="primary" :disabled="!editor.isEditable" @click="openPublishDialog">发布版本</AppButton>
         </div>
       </div>
     </template>
@@ -138,6 +178,19 @@ function updateNumber(field: 'horizontalPadding' | 'iconGap' | 'radius', value: 
       </div>
     </template>
   </SdSideLayout>
+  <div v-if="isPublishDialogOpen" class="theme-editor__publish-mask" role="presentation">
+    <section class="theme-editor__publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-title">
+      <h2 id="publish-title">发布 Theme 版本</h2>
+      <p>将当前草稿作为新的不可变版本发布；历史版本不会被覆盖。</p>
+      <label>版本号<AppInput v-model="publishVersion" placeholder="例如 0.1.1" /></label>
+      <p v-if="publishError" class="theme-editor__error">{{ publishError }}</p>
+      <p v-if="publishedVersion" class="theme-editor__publish-success">发布成功：education-light@{{ publishedVersion }}</p>
+      <footer>
+        <AppButton :disabled="isPublishing" @click="isPublishDialogOpen = false">{{ publishedVersion ? '完成' : '取消' }}</AppButton>
+        <AppButton v-if="!publishedVersion" type="primary" :loading="isPublishing" @click="publish">校验并发布</AppButton>
+      </footer>
+    </section>
+  </div>
 </template>
 
 <style scoped>
@@ -176,6 +229,12 @@ label { color: var(--el-text-color-primary); display: grid; font-size: 13px; gap
 .theme-editor__summary > span { color: var(--el-text-color-regular); font-size: 12px; white-space: nowrap; }
 .theme-editor__error { color: var(--el-color-danger); }
 .theme-editor__field-error { color: var(--el-color-danger); }
+.theme-editor__publish-mask { align-items: center; background: rgb(0 0 0 / 32%); display: flex; inset: 0; justify-content: center; position: fixed; z-index: 10; }
+.theme-editor__publish-dialog { background: var(--app-surface); border-radius: var(--el-border-radius-base); box-shadow: var(--el-box-shadow-dark); display: grid; gap: var(--space-4); padding: var(--space-6); width: 400px; }
+.theme-editor__publish-dialog > p { color: var(--el-text-color-regular); font-size: 13px; }
+.theme-editor__publish-dialog > .theme-editor__error { color: var(--el-color-danger); }
+.theme-editor__publish-dialog footer { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.theme-editor__publish-success { color: var(--app-success) !important; }
 .theme-editor__desktop-only { display: none; }
 @media (max-width: 1099px) {
   .theme-editor { display: none; }
