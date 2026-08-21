@@ -1,0 +1,29 @@
+:root {
+  --app-bg: #F5F7FA;
+  --app-surface: #FFFFFF;
+  --app-selected-bg: #ECF5FF;
+  --app-shadow-medium: 0 4px 12px rgba(16, 24, 40, .12);
+  --component-height: 36px;
+  --editor-canvas-min-width: 640px;
+  --editor-left-width: 248px;
+  --editor-right-width: 320px;
+  --editor-summary-height: 76px;
+  --el-border-color: #E4E7ED;
+  --el-border-radius-base: 6px;
+  --el-box-shadow-light: 0 1px 2px rgba(16, 24, 40, .06);
+  --el-color-danger: #F56C6C;
+  --el-color-primary: #409EFF;
+  --el-text-color-primary: #1F2937;
+  --el-text-color-regular: #667085;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --topbar-height: 60px;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--app-bg); color: var(--el-text-color-primary); font-family: Inter, "Microsoft YaHei", sans-serif; margin: 0; min-width: 1280px; }
+button, input, select { font: inherit; }

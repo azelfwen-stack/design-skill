@@ -1,0 +1,90 @@
+import type { FastifyInstance } from 'fastify'
+import type { AssetPlatformDatabase } from '../db/schema.js'
+
+type DraftRow = {
+  id: string
+  asset_id: string
+  asset_key: string
+  base_version: string
+  payload_json: string
+  revision: number
+  updated_at: string
+}
+
+export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDatabase): void {
+  server.get('/api/v1/drafts/:draftId', (request, reply) => {
+    const { draftId } = request.params as { draftId: string }
+    const draft = findDraft(db, draftId)
+
+    if (!draft) {
+      return reply.code(404).send({ code: 'DRAFT_NOT_FOUND', message: 'Draft not found.' })
+    }
+
+    return toDraftResponse(draft)
+  })
+
+  server.patch('/api/v1/drafts/:draftId', (request, reply) => {
+    const { draftId } = request.params as { draftId: string }
+    const body = request.body as { payload?: Record<string, unknown>; revision?: number }
+
+    if (!Number.isInteger(body.revision) || !body.payload || Array.isArray(body.payload)) {
+      return reply.code(422).send({
+        code: 'DRAFT_PAYLOAD_INVALID',
+        message: 'A draft payload and integer revision are required.',
+      })
+    }
+
+    const saved = db.prepare(`
+      UPDATE asset_drafts
+      SET payload_json = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP, updated_by = ?
+      WHERE id = ? AND revision = ?
+    `).run(
+      JSON.stringify(body.payload),
+      actorId(request.headers['x-actor-id']),
+      draftId,
+      body.revision,
+    )
+
+    if (saved.changes === 0) {
+      const existing = findDraft(db, draftId)
+      if (!existing) {
+        return reply.code(404).send({ code: 'DRAFT_NOT_FOUND', message: 'Draft not found.' })
+      }
+      return reply.code(409).send({
+        code: 'DRAFT_REVISION_CONFLICT',
+        message: 'The draft has changed. Reload it before saving again.',
+        details: { revision: existing.revision },
+      })
+    }
+
+    return toDraftResponse(findDraft(db, draftId)!)
+  })
+}
+
+function findDraft(db: AssetPlatformDatabase, draftId: string): DraftRow | undefined {
+  return db.prepare(`
+    SELECT asset_drafts.id, asset_drafts.asset_id, assets.asset_key,
+      asset_versions.version AS base_version, asset_drafts.payload_json,
+      asset_drafts.revision, asset_drafts.updated_at
+    FROM asset_drafts
+    JOIN assets ON assets.id = asset_drafts.asset_id
+    JOIN asset_versions ON asset_versions.id = asset_drafts.base_version_id
+    WHERE asset_drafts.id = ?
+  `).get(draftId) as DraftRow | undefined
+}
+
+function toDraftResponse(draft: DraftRow) {
+  return {
+    assetId: draft.asset_id,
+    assetKey: draft.asset_key,
+    baseVersion: draft.base_version,
+    draftId: draft.id,
+    payload: JSON.parse(draft.payload_json) as Record<string, unknown>,
+    revision: draft.revision,
+    updatedAt: draft.updated_at,
+  }
+}
+
+function actorId(actorHeader: string | string[] | undefined): string {
+  return typeof actorHeader === 'string' && actorHeader.trim() ? actorHeader : 'demo-admin'
+}

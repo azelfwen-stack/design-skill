@@ -12,6 +12,7 @@
     "better-sqlite3": "^12.4.1",
     "element-plus": "^2.11.5",
     "fastify": "^5.6.2",
+    "pinia": "^3.0.4",
     "vue": "^3.5.22"
   },
   "devDependencies": {

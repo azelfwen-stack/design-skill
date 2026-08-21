@@ -1,11 +1,16 @@
 import Fastify from 'fastify'
 import { createDatabase } from './db/schema.js'
 import { seedAssets } from './db/seed.js'
+import { registerAssetRoutes } from './routes/assets.js'
+import { registerDraftRoutes } from './routes/drafts.js'
 
 export function createServer(databasePath = ':memory:') {
   const db = createDatabase(databasePath)
   seedAssets(db)
   const server = Fastify()
+
+  registerAssetRoutes(server, db)
+  registerDraftRoutes(server, db)
 
   server.addHook('onClose', () => {
     db.close()
