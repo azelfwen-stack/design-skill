@@ -1,6 +1,7 @@
 export type ThemeDraftResponse = {
   assetId: string
   assetKey: string
+  basePayload: Record<string, unknown>
   baseVersion: string
   draftId: string
   payload: Record<string, unknown>
@@ -12,8 +13,10 @@ export type AssetSummary = {
   draftCount: number
   id: string
   key: string
+  lastUpdated: string | null
   latestPublishedVersion: string | null
   name: string
+  referenceCount: number
   type: string
 }
 

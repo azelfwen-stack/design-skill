@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createServer } from '../../apps/api/src/server.js'
 
+const completeThemePayload = {
+  buttonHeight: 36,
+  colorPrimary: '#1677FF',
+  horizontalPadding: 20,
+  iconGap: 12,
+  radius: 12,
+  shadow: 'medium',
+}
+
 describe('asset drafts API', () => {
   const servers: ReturnType<typeof createServer>[] = []
 
@@ -31,7 +40,7 @@ describe('asset drafts API', () => {
     })
   })
 
-  it('copies education-light@0.1.0 into a readable draft snapshot', async () => {
+  it('copies the complete education-light@0.1.0 snapshot into a readable draft', async () => {
     const server = createTestServer()
     const createResponse = await server.inject({
       method: 'POST',
@@ -52,6 +61,11 @@ describe('asset drafts API', () => {
     expect(draftResponse.json()).toMatchObject({
       assetId: 'asset:education-light',
       baseVersion: '0.1.0',
+      basePayload: {
+        buttonHeight: 32,
+        colorPrimary: '#409EFF',
+        radius: 8,
+      },
       payload: {
         buttonHeight: 32,
         colorPrimary: '#409EFF',
@@ -59,9 +73,14 @@ describe('asset drafts API', () => {
       },
       revision: 1,
     })
+    expect(draftResponse.json().payload).toEqual({
+      buttonHeight: 32,
+      colorPrimary: '#409EFF',
+      radius: 8,
+    })
   })
 
-  it('saves a draft payload and increments its revision', async () => {
+  it('saves a valid complete draft payload without changing its published base', async () => {
     const server = createTestServer()
     const draftId = await createDraft(server)
 
@@ -69,22 +88,30 @@ describe('asset drafts API', () => {
       method: 'PATCH',
       url: `/api/v1/drafts/${draftId}`,
       payload: {
-        payload: { buttonHeight: 36, colorPrimary: '#1677FF', radius: 12 },
+        payload: completeThemePayload,
         revision: 1,
       },
     })
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({
-      payload: { buttonHeight: 36, colorPrimary: '#1677FF', radius: 12 },
+      payload: completeThemePayload,
       revision: 2,
+    })
+
+    const baseDraft = await createDraft(server)
+    const baseResponse = await server.inject({ method: 'GET', url: `/api/v1/drafts/${baseDraft}` })
+    expect(baseResponse.json().payload).toEqual({
+      buttonHeight: 32,
+      colorPrimary: '#409EFF',
+      radius: 8,
     })
   })
 
   it('rejects a stale draft revision with a conflict code', async () => {
     const server = createTestServer()
     const draftId = await createDraft(server)
-    const payload = { buttonHeight: 36, colorPrimary: '#1677FF', radius: 12 }
+    const payload = completeThemePayload
 
     await server.inject({
       method: 'PATCH',
@@ -99,6 +126,56 @@ describe('asset drafts API', () => {
 
     expect(staleResponse.statusCode).toBe(409)
     expect(staleResponse.json()).toMatchObject({ code: 'DRAFT_REVISION_CONFLICT' })
+  })
+
+  it('rejects latest as a draft baseline', async () => {
+    const response = await createTestServer().inject({
+      method: 'POST',
+      url: '/api/v1/assets/asset:education-light/drafts',
+      payload: { baseVersion: 'latest' },
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ code: 'BASE_VERSION_REQUIRED' })
+  })
+
+  it('rejects unknown and out-of-range draft fields', async () => {
+    const server = createTestServer()
+    const draftId = await createDraft(server)
+
+    const unknownField = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: { ...completeThemePayload, freeCss: 'body {}' }, revision: 1 },
+    })
+    const invalidPadding = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: { ...completeThemePayload, horizontalPadding: 25 }, revision: 1 },
+    })
+
+    expect(unknownField.statusCode).toBe(422)
+    expect(unknownField.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
+    expect(invalidPadding.statusCode).toBe(422)
+    expect(invalidPadding.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
+  })
+
+  it('normalizes missing request bodies to validation errors', async () => {
+    const server = createTestServer()
+    const createResponse = await server.inject({
+      method: 'POST',
+      url: '/api/v1/assets/asset:education-light/drafts',
+    })
+    const draftId = await createDraft(server)
+    const saveResponse = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+    })
+
+    expect(createResponse.statusCode).toBe(422)
+    expect(createResponse.json()).toMatchObject({ code: 'BASE_VERSION_REQUIRED' })
+    expect(saveResponse.statusCode).toBe(422)
+    expect(saveResponse.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
   })
 
   async function createDraft(server: ReturnType<typeof createServer>): Promise<string> {

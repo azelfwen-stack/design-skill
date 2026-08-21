@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineProps<{
+  disabled?: boolean
   max: number
   min: number
   modelValue: number
@@ -12,6 +13,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 <template>
   <input
     class="sd-number-field"
+    :disabled="disabled"
     :max="max"
     :min="min"
     :step="step ?? 1"

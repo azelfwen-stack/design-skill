@@ -3,7 +3,7 @@ type Column = { key: string; label: string }
 
 defineProps<{
   columns: Column[]
-  rows: Array<Record<string, string | number>>
+  rows: Array<Record<string, unknown>>
 }>()
 </script>
 
@@ -13,7 +13,9 @@ defineProps<{
       <thead><tr><th v-for="column in columns" :key="column.key">{{ column.label }}</th></tr></thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="index">
-          <td v-for="column in columns" :key="column.key">{{ row[column.key] }}</td>
+          <td v-for="column in columns" :key="column.key">
+            <slot :name="column.key" :row="row">{{ row[column.key] }}</slot>
+          </td>
         </tr>
       </tbody>
     </table>

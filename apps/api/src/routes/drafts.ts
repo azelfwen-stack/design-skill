@@ -1,10 +1,12 @@
 import type { FastifyInstance } from 'fastify'
+import { validateEducationLightAppButtonPayload } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 
 type DraftRow = {
   id: string
   asset_id: string
   asset_key: string
+  base_payload_json: string
   base_version: string
   payload_json: string
   revision: number
@@ -25,12 +27,20 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
 
   server.patch('/api/v1/drafts/:draftId', (request, reply) => {
     const { draftId } = request.params as { draftId: string }
-    const body = request.body as { payload?: Record<string, unknown>; revision?: number }
+    const body = (request.body ?? {}) as { payload?: Record<string, unknown>; revision?: number }
 
     if (!Number.isInteger(body.revision) || !body.payload || Array.isArray(body.payload)) {
       return reply.code(422).send({
         code: 'DRAFT_PAYLOAD_INVALID',
         message: 'A draft payload and integer revision are required.',
+      })
+    }
+    const validation = validateEducationLightAppButtonPayload(body.payload)
+    if (!validation.valid) {
+      return reply.code(422).send({
+        code: 'DRAFT_PAYLOAD_INVALID',
+        message: 'Draft payload contains unsupported or invalid AppButton values.',
+        details: { fields: validation.errors },
       })
     }
 
@@ -64,7 +74,8 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
 function findDraft(db: AssetPlatformDatabase, draftId: string): DraftRow | undefined {
   return db.prepare(`
     SELECT asset_drafts.id, asset_drafts.asset_id, assets.asset_key,
-      asset_versions.version AS base_version, asset_drafts.payload_json,
+      asset_versions.version AS base_version, asset_versions.payload_json AS base_payload_json,
+      asset_drafts.payload_json,
       asset_drafts.revision, asset_drafts.updated_at
     FROM asset_drafts
     JOIN assets ON assets.id = asset_drafts.asset_id
@@ -77,6 +88,7 @@ function toDraftResponse(draft: DraftRow) {
   return {
     assetId: draft.asset_id,
     assetKey: draft.asset_key,
+    basePayload: JSON.parse(draft.base_payload_json) as Record<string, unknown>,
     baseVersion: draft.base_version,
     draftId: draft.id,
     payload: JSON.parse(draft.payload_json) as Record<string, unknown>,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ modelValue: string }>()
+defineProps<{ disabled?: boolean; modelValue: string }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 </script>
@@ -7,6 +7,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 <template>
   <input
     class="sd-color-field"
+    :disabled="disabled"
     type="color"
     :value="modelValue"
     @input="emit('update:modelValue', ($event.target as HTMLInputElement).value.toUpperCase())"

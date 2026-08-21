@@ -3,6 +3,7 @@
   --app-surface: #FFFFFF;
   --app-selected-bg: #ECF5FF;
   --app-shadow-medium: 0 4px 12px rgba(16, 24, 40, .12);
+  --app-success: #67C23A;
   --component-height: 36px;
   --editor-canvas-min-width: 640px;
   --editor-left-width: 248px;

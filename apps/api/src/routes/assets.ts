@@ -8,6 +8,8 @@ type AssetRow = {
   asset_key: string
   name: string
   latest_published_version: string | null
+  last_updated: string | null
+  reference_count: number
   draft_count: number
 }
 
@@ -46,7 +48,17 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
           SELECT COUNT(*)
           FROM asset_drafts
           WHERE asset_drafts.asset_id = assets.id
-        ) AS draft_count
+        ) AS draft_count,
+        COALESCE(
+          (SELECT MAX(updated_at) FROM asset_drafts WHERE asset_drafts.asset_id = assets.id),
+          (SELECT MAX(created_at) FROM asset_versions WHERE asset_versions.asset_id = assets.id)
+        ) AS last_updated,
+        (
+          SELECT COUNT(*)
+          FROM design_profile_versions
+          WHERE design_profile_versions.status = 'published'
+            AND design_profile_versions.manifest_json LIKE '%' || assets.id || '%'
+        ) AS reference_count
       FROM assets
       ${whereClause}
       ORDER BY assets.asset_key
@@ -57,8 +69,10 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
         draftCount: asset.draft_count,
         id: asset.id,
         key: asset.asset_key,
+        lastUpdated: asset.last_updated,
         latestPublishedVersion: asset.latest_published_version,
         name: asset.name,
+        referenceCount: asset.reference_count,
         type: asset.type,
       })),
     }
@@ -66,7 +80,7 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
 
   server.post('/api/v1/assets/:assetId/drafts', (request, reply) => {
     const { assetId } = request.params as { assetId: string }
-    const body = request.body as { baseVersion?: string }
+    const body = (request.body ?? {}) as { baseVersion?: string }
     const asset = db.prepare('SELECT id, asset_key, type FROM assets WHERE id = ?')
       .get(assetId) as { id: string; asset_key: string; type: string } | undefined
 
