@@ -20,7 +20,29 @@ describe('skill context API', () => {
     return server
   }
 
-  async function publishEducationProfile(server: ReturnType<typeof createServer>) {
+  async function publishComponentPackage(server: ReturnType<typeof createServer>) {
+    const draft = await server.inject({
+      method: 'POST',
+      url: '/api/v1/assets/asset:@org%2Fui-vue/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    expect(draft.statusCode).toBe(201)
+    const { draftId } = draft.json() as { draftId: string }
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: { componentOverrides: { AppTable: { rowHeight: 48 } } }, revision: 1 },
+    })
+    expect(saved.statusCode).toBe(200)
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/drafts/${draftId}/publish`,
+      payload: { version: '0.1.1' },
+    })
+    expect(published.statusCode).toBe(201)
+  }
+
+  async function publishEducationProfile(server: ReturnType<typeof createServer>, componentVersion = '0.1.0') {
     const created = await server.inject({
       method: 'POST',
       url: '/api/v1/profiles',
@@ -31,7 +53,7 @@ describe('skill context API', () => {
       method: 'PATCH',
       url: `/api/v1/profiles/${profileId}/draft`,
       payload: {
-        baseComponentVersionId: 'asset-version:@org/ui-vue:0.1.0',
+        baseComponentVersionId: `asset-version:@org/ui-vue:${componentVersion}`,
         iconMapVersionId: 'asset-version:education-icons:0.1.0',
         patternVersionIds: ['asset-version:ListPage:0.1.0'],
         revision: 1,
@@ -47,7 +69,7 @@ describe('skill context API', () => {
     expect(published.statusCode).toBe(201)
   }
 
-  it('resolves only the exact assets locked by a published Profile version', async () => {
+  it('resolves all component metadata from the Profile-locked component package', async () => {
     const server = createTestServer()
     await publishEducationProfile(server)
 
@@ -61,15 +83,15 @@ describe('skill context API', () => {
       aiRules: ['页面不得直接使用 ElButton'],
       base: { package: '@org/ui-vue', version: '0.1.0' },
       components: expect.arrayContaining([
-        { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton', version: '0.1.0' },
-        { aiRules: [], id: 'AppInput', version: '0.1.0' },
-        { aiRules: [], id: 'AppSelect', version: '0.1.0' },
-        { aiRules: [], id: 'AppForm', version: '0.1.0' },
-        { aiRules: [], id: 'AppTable', version: '0.1.0' },
-        { aiRules: [], id: 'AppDialog', version: '0.1.0' },
-        { aiRules: [], id: 'AppTag', version: '0.1.0' },
-        { aiRules: [], id: 'AppAlert', version: '0.1.0' },
-        { aiRules: [], id: 'AppEmpty', version: '0.1.0' },
+        { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppInput', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppSelect', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppForm', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppTable', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppDialog', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppTag', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppAlert', overrides: {}, version: '0.1.0' },
+        { aiRules: [], id: 'AppEmpty', overrides: {}, version: '0.1.0' },
       ]),
       designProfile: 'edu-admin@0.1.0',
       icons: { add: 'Plus', delete: 'Delete', edit: 'Edit' },
@@ -81,6 +103,41 @@ describe('skill context API', () => {
       },
     })
     expect(response.json()).toMatchObject({ resolvedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/) })
+    expect((response.json() as { components: unknown[] }).components).toHaveLength(9)
+  })
+
+  it('keeps component overrides and metadata tied to the exact published package locked by a Profile', async () => {
+    const server = createTestServer()
+    await publishComponentPackage(server)
+    await publishEducationProfile(server, '0.1.1')
+
+    const context = await server.inject({
+      method: 'GET',
+      url: '/api/v1/skill-context?designProfile=edu-admin@0.1.0',
+    })
+    const lockfile = await server.inject({
+      method: 'POST',
+      url: '/api/v1/skill-context/lockfile',
+      payload: { designProfile: 'edu-admin@0.1.0' },
+    })
+
+    expect(context.statusCode).toBe(200)
+    expect(context.json()).toMatchObject({
+      base: { package: '@org/ui-vue', version: '0.1.1' },
+      components: expect.arrayContaining([
+        { aiRules: [], id: 'AppTable', overrides: { rowHeight: 48 }, version: '0.1.1' },
+        { aiRules: [], id: 'AppTag', overrides: {}, version: '0.1.1' },
+        { aiRules: [], id: 'AppAlert', overrides: {}, version: '0.1.1' },
+        { aiRules: [], id: 'AppEmpty', overrides: {}, version: '0.1.1' },
+      ]),
+    })
+    expect(lockfile.statusCode).toBe(200)
+    expect(JSON.parse((lockfile.json() as { content: string }).content)).toMatchObject({
+      components: expect.arrayContaining([
+        { aiRules: [], id: 'AppTable', overrides: { rowHeight: 48 }, version: '0.1.1' },
+        { aiRules: [], id: 'AppTag', overrides: {}, version: '0.1.1' },
+      ]),
+    })
   })
 
   it('rejects mutable or missing Profile version selectors and does not resolve unknown profiles', async () => {

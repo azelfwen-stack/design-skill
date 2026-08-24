@@ -68,7 +68,7 @@ export type ProfileVersionResponse = {
 export type SkillContextResponse = {
   aiRules: string[]
   base: { package: string; version: string }
-  components: Array<{ aiRules: string[]; id: string; version: string }>
+  components: Array<{ aiRules: string[]; id: string; overrides: Record<string, unknown>; version: string }>
   designProfile: string
   icons: Record<string, unknown>
   patterns: Array<{ id: string; version: string }>
@@ -78,6 +78,7 @@ export type SkillContextResponse = {
 
 export type ProfileLockfile = {
   assets: Array<{ assetKey: string; assetVersionId: string; contentHash: string; version: string }>
+  components: Array<{ aiRules: string[]; id: string; overrides: Record<string, unknown>; version: string }>
   contentHash: string
   designProfile: string
   generatedAt: string

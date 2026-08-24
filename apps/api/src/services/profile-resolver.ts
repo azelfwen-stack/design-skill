@@ -42,12 +42,12 @@ export function resolveProfileManifest(
   if (rows.some((row) => !row)) return { valid: false, error: invalidPublishedAssetVersion() }
 
   const [base, icons, theme, ...patterns] = rows as AssetVersionRow[]
-  if (base.type !== 'base_component' || base.asset_key !== '@org/ui-vue' || base.version !== '0.1.0') {
+  if (base.type !== 'base_component' || base.asset_key !== '@org/ui-vue') {
     return {
       valid: false,
       error: {
         code: 'BASELINE_INCOMPATIBLE',
-        message: 'Profiles must use the compatible @org/ui-vue@0.1.0 baseline.',
+        message: 'Profiles must use a published @org/ui-vue component package.',
       },
     }
   }

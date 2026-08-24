@@ -27,7 +27,7 @@ type ProfileVersionRow = {
 export type SkillContext = {
   aiRules: string[]
   base: { package: string; version: string }
-  components: Array<{ aiRules: string[]; id: string; version: string }>
+  components: ComponentMetadata[]
   designProfile: string
   icons: Record<string, unknown>
   patterns: Array<{ id: string; version: string }>
@@ -37,10 +37,18 @@ export type SkillContext = {
 
 export type DesignProfileLockfile = {
   assets: Array<{ assetKey: string; assetVersionId: string; contentHash: string; version: string }>
+  components: ComponentMetadata[]
   contentHash: string
   designProfile: string
   generatedAt: string
   schemaVersion: 1
+}
+
+export type ComponentMetadata = {
+  aiRules: string[]
+  id: string
+  overrides: Record<string, unknown>
+  version: string
 }
 
 export type LockfileDownload = { content: string; filename: string }
@@ -56,7 +64,7 @@ export function resolveSkillContext(db: AssetPlatformDatabase, rawSelector: unkn
   const theme = assets.find((asset) => asset.type === 'theme')!
   const icons = assets.find((asset) => asset.type === 'icon_map')!
 
-  const components = componentMetadata(base).map((component) => ({ ...component, version: base.version }))
+  const components = componentMetadata(base)
   return {
     value: {
       aiRules: components.flatMap((component) => component.aiRules),
@@ -82,8 +90,10 @@ export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: un
     contentHash: hash(asset.payload),
     version: asset.version,
   }))
+  const base = resolved.value.assets.find((asset) => asset.type === 'base_component')!
   const lockfile = {
     assets,
+    components: componentMetadata(base),
     designProfile: resolved.value.designProfile,
     generatedAt: resolved.value.publishedAt,
     schemaVersion: 1 as const,
@@ -197,23 +207,33 @@ function hasRequiredAssets(assets: LockedAsset[]): boolean {
     && assets.filter((asset) => asset.type === 'pattern').length > 0
 }
 
-function componentMetadata(base: LockedAsset): Array<{ aiRules: string[]; id: string }> {
+function componentMetadata(base: LockedAsset): ComponentMetadata[] {
   const components = base.payload.components
   if (!Array.isArray(components)) return []
+  const overrides = isRecord(base.payload.componentOverrides) ? base.payload.componentOverrides : {}
   if (base.assetKey === '@org/ui-vue' && base.version === '0.1.0' && components.every((component) => typeof component === 'string')) {
-    return components.flatMap((id) => legacyBaseComponentAiRules[id] ? [{ aiRules: legacyBaseComponentAiRules[id], id }] : [])
+    return components.flatMap((id) => legacyBaseComponentAiRules[id]
+      ? [{ aiRules: legacyBaseComponentAiRules[id], id, overrides: {}, version: base.version }]
+      : [])
   }
   return components.flatMap((component) => {
     if (!component || typeof component !== 'object') return []
-    const metadata = component as { aiRules?: unknown; id?: unknown }
+    const metadata = component as { aiRules?: unknown; editor?: unknown; id?: unknown }
     if (typeof metadata.id !== 'string') return []
+    const componentOverrides = overrides[metadata.id]
     return [{
       aiRules: Array.isArray(metadata.aiRules) && metadata.aiRules.every((rule) => typeof rule === 'string')
         ? metadata.aiRules
         : [],
       id: metadata.id,
+      overrides: isRecord(metadata.editor) && isRecord(componentOverrides) ? componentOverrides : {},
+      version: base.version,
     }]
   })
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
 function toIsoDate(value: string): string {
