@@ -1,4 +1,12 @@
 import type { ComponentDefinition } from '../../../../packages/contracts/src/components.js'
+import type { ThemeSchema, ThemeSectionId } from '../../../../packages/contracts/src/theme.js'
+
+export type ThemeSchemaSection = { id: ThemeSectionId } & ThemeSchema[ThemeSectionId]
+
+export type ThemeSchemaResponse = {
+  schemaVersion: 2
+  sections: ThemeSchemaSection[]
+}
 
 export type ThemeDraftResponse = {
   assetId: string
@@ -129,6 +137,10 @@ export function getDraft(draftId: string): Promise<ThemeDraftResponse> {
 
 export function getComponentSchemas(): Promise<ComponentSchemasResponse> {
   return request('/api/v1/component-schemas')
+}
+
+export function getThemeSchema(): Promise<ThemeSchemaResponse> {
+  return request('/api/v1/theme-schema')
 }
 
 export function saveDraft(

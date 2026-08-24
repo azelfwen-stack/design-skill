@@ -25,9 +25,9 @@ describe('theme editor store', () => {
       updatedAt: '2026-08-21 00:00:00',
     })
 
-    editor.updateField('buttonHeight', 36)
+    editor.updateThemePath('components.AppButton.height', 36)
 
-    expect(editor.payload.buttonHeight).toBe(36)
+    expect(editor.payload.components.AppButton.height).toBe(36)
     expect(editor.hasUnsavedChanges).toBe(true)
   })
 
@@ -44,10 +44,10 @@ describe('theme editor store', () => {
       updatedAt: '2026-08-21 00:00:00',
     })
 
-    editor.updateField('horizontalPadding', 25)
+    editor.updateThemePath('components.AppButton.horizontalPadding', 25)
 
-    expect(editor.payload.horizontalPadding).toBe(16)
-    expect(editor.fieldErrors.horizontalPadding).toBeTruthy()
+    expect(editor.payload.components.AppButton.horizontalPadding).toBe(16)
+    expect(editor.fieldErrors['components.AppButton.horizontalPadding']).toBeTruthy()
     expect(editor.saveTimer).toBeUndefined()
   })
 
@@ -71,7 +71,7 @@ describe('theme editor store', () => {
     })
 
     await editor.loadDraft('draft:missing')
-    editor.updateField('buttonHeight', 36)
+    editor.updateThemePath('components.AppButton.height', 36)
     await vi.advanceTimersByTimeAsync(500)
 
     expect(editor.draftId).toBe('')
