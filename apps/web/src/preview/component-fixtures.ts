@@ -27,7 +27,8 @@ export function buildPreviewStyle(componentId: ComponentId, overrides: Component
 
   const style: PreviewStyle = {}
   for (const field of definition.editor.schema) {
-    const value = overrides[field.key]
+    const configuredValue = overrides[field.key]
+    const value = configuredValue === undefined ? field.defaultValue : configuredValue
     if (!isSchemaApprovedOverride(componentId as EditableComponentId, field, value)) continue
     style[previewVariable(componentId, field.key)] = previewValue(componentId, field, value)
   }

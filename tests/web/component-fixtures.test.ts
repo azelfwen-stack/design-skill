@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import {
+  COMPONENT_DEFINITIONS,
+  type ComponentEditor,
+  type ComponentField,
+  type ComponentId,
+} from '../../packages/contracts/src/components.js'
 import { COMPONENT_FIXTURE_IDS, buildPreviewStyle } from '../../apps/web/src/preview/component-fixtures.js'
+
+const editableDefinitions = COMPONENT_DEFINITIONS.filter(
+  (definition): definition is typeof definition & { editor: ComponentEditor } => definition.editor !== null,
+)
 
 describe('component preview fixtures', () => {
   it('resolves a deterministic fixture for each editable component and the fixed feedback group', () => {
@@ -21,16 +31,66 @@ describe('component preview fixtures', () => {
       arbitraryCss: 'display: none',
       borderColor: '#123456',
       height: 40,
-    })).toEqual({
+    })).toMatchObject({
       '--sd-input-border-color': '#123456',
       '--sd-input-height': '40px',
     })
   })
 
   it('omits out-of-range values instead of producing arbitrary preview styles', () => {
-    expect(buildPreviewStyle('AppTable', {
+    const style = buildPreviewStyle('AppTable', {
       headerBackground: '#123456',
       rowHeight: 80,
-    })).toEqual({ '--sd-table-header-background': '#123456' })
+    })
+
+    expect(style['--sd-table-header-background']).toBe('#123456')
+    expect(style['--sd-table-row-height']).toBeUndefined()
+  })
+
+  it.each(editableDefinitions.map((definition) => ({ definition, name: definition.id })))('uses every shared schema default for an empty $name preview', ({ definition }) => {
+    expect(buildPreviewStyle(definition.id, {})).toEqual(Object.fromEntries(
+      definition.editor.schema.map((field) => [
+        previewVariable(definition.id, field.key),
+        previewValue(definition.id, field, field.defaultValue),
+      ]),
+    ))
+  })
+
+  it.each(editableDefinitions.flatMap((definition) => definition.editor.schema.map((omittedField, index) => ({
+    definition,
+    name: `${definition.id}.${omittedField.key}`,
+    omittedField,
+    overrideField: definition.editor.schema[(index + 1) % definition.editor.schema.length],
+  }))))('keeps the shared default for omitted $name in a partial preview', ({
+    definition,
+    omittedField,
+    overrideField,
+  }) => {
+    const style = buildPreviewStyle(definition.id, {
+      [overrideField.key]: alternateValue(overrideField),
+    })
+
+    expect(style[previewVariable(definition.id, omittedField.key)]).toBe(
+      previewValue(definition.id, omittedField, omittedField.defaultValue),
+    )
   })
 })
+
+function alternateValue(field: ComponentField): number | string {
+  if (field.type === 'number') return field.defaultValue === field.minimum ? field.maximum! : field.minimum!
+  if (field.type === 'color') return '#123456'
+  return field.options!.find((option) => option !== field.defaultValue)!
+}
+
+function previewVariable(componentId: ComponentId, field: string): `--sd-${string}` {
+  return `--sd-${componentId.slice(3).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}-${field.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`
+}
+
+function previewValue(componentId: ComponentId, field: ComponentField, value: number | string): string {
+  if (field.type === 'number') return field.key === 'maskOpacity' ? String(Number(value) / 100) : `${value}px`
+  if (componentId === 'AppDialog' && field.key === 'width') return { large: '640px', medium: '480px', small: '360px' }[String(value)]!
+  if (field.key === 'shadow' || field.key === 'focusShadow') {
+    return { light: 'var(--el-box-shadow-light)', medium: 'var(--app-shadow-medium)', none: 'none' }[value]!
+  }
+  return String(value)
+}
