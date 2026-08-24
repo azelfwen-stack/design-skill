@@ -73,6 +73,28 @@ describe('component fidelity', () => {
     expect(source).toContain('.app-table__row--hover { background: var(--sd-table-hover-background, var(--app-selected-bg)) !important; }')
   })
 
+  it('opens one real Element Plus Select popper for the Select preview', async () => {
+    const fixtureSource = await readFile(resolve('apps/web/src/preview/ComponentPreviewFixture.vue'), 'utf8')
+    const selectSource = await readFile(resolve('apps/web/src/ui/AppSelect.vue'), 'utf8')
+
+    expect(fixtureSource).toContain('<AppSelect open model-value="research" :options="options" />')
+    expect(selectSource).toContain('open?: boolean')
+    expect(selectSource).toContain('ref="selectRef"')
+    expect(selectSource).toContain(':automatic-dropdown="open"')
+    expect(selectSource).toContain('selectRef.value?.focus()')
+  })
+
+  it('renders the Dialog preview backdrop with the configured mask opacity without a modal overlay', async () => {
+    const definition = editableComponentDefinitions.find((candidate) => candidate.id === 'AppDialog')!
+    const html = await renderPreview(definition, { maskOpacity: 80 })
+    const source = await readFile(resolve('apps/web/src/ui/AppDialog.vue'), 'utf8')
+
+    expect(html).toContain('app-dialog__preview-backdrop')
+    expect(html).not.toContain('el-overlay')
+    expect(source).toContain('background-color: rgb(0 0 0 / var(--sd-dialog-mask-opacity, .5))')
+    expect(source).toContain('pointer-events: none')
+  })
+
   it('delegates Select rendering to Element Plus without a bespoke dropdown', async () => {
     const source = await readFile(resolve('apps/web/src/ui/AppSelect.vue'), 'utf8')
 

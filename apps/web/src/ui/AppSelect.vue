@@ -1,16 +1,29 @@
 <script setup lang="ts">
 import { ElOption, ElSelect } from 'element-plus'
+import { nextTick, onMounted, ref, watch } from 'vue'
 
 type Option = { label: string; value: number | string }
 
-defineProps<{
+const props = defineProps<{
   disabled?: boolean
   error?: boolean
   modelValue: number | string
+  open?: boolean
   options: Option[]
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | string] }>()
+const selectRef = ref<InstanceType<typeof ElSelect>>()
+
+function syncPreviewOpen(open: boolean | undefined): void {
+  nextTick(() => {
+    if (open) selectRef.value?.focus()
+    else selectRef.value?.blur()
+  })
+}
+
+onMounted(() => syncPreviewOpen(props.open))
+watch(() => props.open, syncPreviewOpen)
 
 function updateValue(value: unknown): void {
   if (typeof value === 'number' || typeof value === 'string') emit('update:modelValue', value)
@@ -19,6 +32,8 @@ function updateValue(value: unknown): void {
 
 <template>
   <ElSelect
+    ref="selectRef"
+    :automatic-dropdown="open"
     :class="{ 'app-select--error': error }"
     :disabled="disabled"
     :model-value="modelValue"

@@ -58,7 +58,7 @@ const rows = [
     </div>
 
     <div v-else-if="definition.id === 'AppSelect'" class="component-preview-fixture__stack">
-      <AppSelect model-value="research" :options="options" />
+      <AppSelect open model-value="research" :options="options" />
       <AppSelect model-value="course" :options="options" />
       <AppSelect error model-value="" :options="options" />
       <AppSelect disabled model-value="class" :options="options" />
