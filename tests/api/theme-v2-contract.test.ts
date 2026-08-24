@@ -35,7 +35,11 @@ describe('Theme v2 contract', () => {
     const legacy = { buttonHeight: 36, colorPrimary: '#1677FF', horizontalPadding: 20, iconGap: 12, radius: 8, shadow: 'light' }
     expect(normalizeThemePayload(legacy)).toMatchObject({
       schemaVersion: 2,
-      tokens: { color: { brandPrimary: '#1677FF' }, radius: { md: 8 } },
+      tokens: {
+        color: { brandPrimary: '#1677FF' },
+        radius: { md: 8 },
+        shadow: { card: 'light', raised: 'medium' },
+      },
       components: { AppButton: { height: 36, horizontalPadding: 20, iconGap: 12 } },
     })
     expect(legacy).toEqual({ buttonHeight: 36, colorPrimary: '#1677FF', horizontalPadding: 20, iconGap: 12, radius: 8, shadow: 'light' })
@@ -46,5 +50,10 @@ describe('Theme v2 contract', () => {
     invalid.tokens.radius = { sm: 12, md: 8, lg: 16 }
     ;(invalid as Record<string, unknown>).extra = true
     expect(validateThemePayload(invalid)).toMatchObject({ valid: false })
+  })
+
+  it('rejects unsupported legacy keys and non-object legacy inputs', () => {
+    expect(() => normalizeThemePayload({ buttonHeight: 32, freeCss: 'body{}' })).toThrow()
+    expect(() => normalizeThemePayload(null)).toThrow()
   })
 })

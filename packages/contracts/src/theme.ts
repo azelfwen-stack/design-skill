@@ -71,31 +71,28 @@ export const themeSchema: ThemeSchema = {
 }
 
 export function normalizeThemePayload(payload: unknown): ThemePayloadV2 {
-  if (isRecord(payload) && payload.schemaVersion === 2) return cloneValue(payload) as ThemePayloadV2
+  if (!isRecord(payload)) throw new TypeError('Theme payload 必须是对象。')
+  if (payload.schemaVersion === 2) return cloneValue(payload) as ThemePayloadV2
 
-  const legacy = isRecord(payload) ? payload : {}
+  for (const key of Object.keys(payload)) {
+    if (!educationLightAppButtonFields.includes(key as EducationLightAppButtonField)) {
+      throw new TypeError(`不支持 legacy Theme 字段 ${key}。`)
+    }
+  }
+
+  const legacy = payload
   const legacyRadius = hasOwn(legacy, 'radius') ? legacy.radius : themeDefaults.tokens.radius.md
   const radius = typeof legacyRadius === 'number'
     ? { sm: Math.min(themeDefaults.tokens.radius.sm, legacyRadius), md: legacyRadius, lg: Math.max(themeDefaults.tokens.radius.lg, legacyRadius) }
     : { sm: themeDefaults.tokens.radius.sm, md: legacyRadius, lg: themeDefaults.tokens.radius.lg }
-  const legacyShadow = hasOwn(legacy, 'shadow') ? legacy.shadow : themeDefaults.tokens.shadow.card
-
-  return {
-    schemaVersion: 2,
-    tokens: {
-      color: { ...themeDefaults.tokens.color, brandPrimary: valueOrDefault(legacy, 'colorPrimary', themeDefaults.tokens.color.brandPrimary) as string },
-      spacing: { ...themeDefaults.tokens.spacing },
-      radius: radius as ThemePayloadV2['tokens']['radius'],
-      shadow: { card: legacyShadow as ThemePayloadV2['tokens']['shadow']['card'], raised: legacyShadow as ThemePayloadV2['tokens']['shadow']['raised'] },
-    },
-    components: {
-      AppButton: {
-        height: valueOrDefault(legacy, 'buttonHeight', themeDefaults.components.AppButton.height) as 32 | 36 | 40,
-        horizontalPadding: valueOrDefault(legacy, 'horizontalPadding', themeDefaults.components.AppButton.horizontalPadding) as number,
-        iconGap: valueOrDefault(legacy, 'iconGap', themeDefaults.components.AppButton.iconGap) as number,
-      },
-    },
-  }
+  const normalized = cloneValue(themeDefaults) as ThemePayloadV2
+  normalized.tokens.color.brandPrimary = valueOrDefault(legacy, 'colorPrimary', normalized.tokens.color.brandPrimary) as string
+  normalized.tokens.radius = radius as ThemePayloadV2['tokens']['radius']
+  normalized.components.AppButton.height = valueOrDefault(legacy, 'buttonHeight', normalized.components.AppButton.height) as 32 | 36 | 40
+  normalized.components.AppButton.horizontalPadding = valueOrDefault(legacy, 'horizontalPadding', normalized.components.AppButton.horizontalPadding) as number
+  normalized.components.AppButton.iconGap = valueOrDefault(legacy, 'iconGap', normalized.components.AppButton.iconGap) as number
+  if (hasOwn(legacy, 'shadow')) normalized.tokens.shadow.card = legacy.shadow as ThemePayloadV2['tokens']['shadow']['card']
+  return normalized
 }
 
 export function validateThemePayload(payload: unknown): { valid: boolean; errors: Record<string, string> } {
