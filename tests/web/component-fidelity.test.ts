@@ -59,6 +59,14 @@ describe('component fidelity', () => {
     expect(source).toContain('--el-button-disabled-border-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5))')
   })
 
+  it('attaches Button preview variables to the actual Element Plus button root', async () => {
+    const source = await readFile(resolve('apps/web/src/ui/AppButton.vue'), 'utf8')
+
+    expect(source).toContain('<ElButton class="app-button"')
+    expect(source).toContain('.app-button.el-button')
+    expect(source).toContain('.app-button.el-button--primary')
+  })
+
   it('renders a striped Table row separately from the hovered row', async () => {
     const definition = editableComponentDefinitions.find((candidate) => candidate.id === 'AppTable')!
     const html = await renderPreview(definition, { hoverBackground: '#123456', stripeBackground: '#654321' })

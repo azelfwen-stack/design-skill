@@ -50,14 +50,14 @@ const buttonStyle = computed(() => {
 </script>
 
 <template>
-  <ElButton :type="type" :disabled="disabled" :loading="loading" :style="buttonStyle">
+  <ElButton class="app-button" :type="type" :disabled="disabled" :loading="loading" :style="buttonStyle">
     <slot />
   </ElButton>
 </template>
 
-<style scoped>
-:deep(.el-button) { border-radius: var(--sd-button-radius, var(--el-border-radius-base)); box-shadow: var(--sd-button-shadow, none); gap: var(--sd-button-icon-gap, 8px); height: var(--sd-button-height, 32px); padding-inline: var(--sd-button-horizontal-padding, 16px); }
-:deep(.el-button--primary) { --el-button-bg-color: var(--sd-button-primary-color, var(--el-color-primary)); --el-button-border-color: var(--sd-button-primary-color, var(--el-color-primary)); }
-:deep(.el-button--danger) { --el-button-bg-color: var(--sd-button-danger-color, var(--el-color-danger)); --el-button-border-color: var(--sd-button-danger-color, var(--el-color-danger)); }
-:deep(.el-button.is-disabled) { --el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5)); --el-button-disabled-border-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5)); }
+<style>
+.app-button.el-button { border-radius: var(--sd-button-radius, var(--el-border-radius-base)); box-shadow: var(--sd-button-shadow, none); gap: var(--sd-button-icon-gap, 8px); height: var(--sd-button-height, 32px); padding-inline: var(--sd-button-horizontal-padding, 16px); }
+.app-button.el-button--primary { --el-button-bg-color: var(--sd-button-primary-color, var(--el-color-primary)); --el-button-border-color: var(--sd-button-primary-color, var(--el-color-primary)); }
+.app-button.el-button--danger { --el-button-bg-color: var(--sd-button-danger-color, var(--el-color-danger)); --el-button-border-color: var(--sd-button-danger-color, var(--el-color-danger)); }
+.app-button.el-button.is-disabled { --el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5)); --el-button-disabled-border-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5)); }
 </style>
