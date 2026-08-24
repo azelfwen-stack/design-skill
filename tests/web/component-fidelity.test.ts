@@ -1,11 +1,14 @@
 import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
+import { ID_INJECTION_KEY } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createServer, type ViteDevServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { cancelAssetReturn, discardAndLeave, requestAssetReturn, saveAndLeave } from '../../apps/web/src/editor-leave.js'
+import { COMPONENT_DEFINITIONS } from '../../packages/contracts/src/components.js'
 
 let server: ViteDevServer
 
@@ -29,20 +32,56 @@ beforeEach(() => {
 })
 
 describe('component fidelity', () => {
-  it('renders one controlled Select dropdown surface for the open preview', async () => {
-    const { default: AppSelect } = await server.ssrLoadModule('/apps/web/src/ui/AppSelect.vue')
-    const html = await renderToString(createSSRApp(AppSelect, {
-      modelValue: 'research',
-      open: true,
-      options: [
-        { label: '教研组', value: 'research' },
-        { label: '课程组', value: 'course' },
-      ],
-    }))
+  it('delegates Select rendering to Element Plus without a bespoke dropdown', async () => {
+    const source = await readFile(resolve('apps/web/src/ui/AppSelect.vue'), 'utf8')
 
-    expect(html.match(/role="listbox"/g)).toHaveLength(1)
-    expect(html).toContain('app-select__trigger')
-    expect(html).toContain('aria-selected="true"')
+    expect(source).toContain("import { ElOption, ElSelect } from 'element-plus'")
+    expect(source).toContain('<ElSelect')
+    expect(source).toContain('<ElOption')
+    expect(source).toContain(':teleported="false"')
+    expect(source).toContain('popper-class="app-select__popper"')
+    expect(source).toContain('--sd-select-height')
+    expect(source).toContain('--sd-select-selected-background')
+    expect(source).not.toContain('app-select__trigger')
+    expect(source).not.toContain('app-select__dropdown')
+    expect(source).not.toContain('role="listbox"')
+  })
+
+  it('renders a distinct fixed preview for each feedback component', async () => {
+    const { default: ComponentPreviewFixture } = await server.ssrLoadModule('/apps/web/src/preview/ComponentPreviewFixture.vue')
+    const renderPreview = async (id: 'AppTag' | 'AppAlert' | 'AppEmpty') => {
+      const app = createSSRApp(ComponentPreviewFixture, {
+        definition: COMPONENT_DEFINITIONS.find((definition) => definition.id === id)!,
+        overrides: {},
+      })
+      app.provide(ID_INJECTION_KEY, { current: 0, prefix: 1024 })
+      return renderToString(app)
+    }
+
+    const [tag, alert, empty] = await Promise.all([
+      renderPreview('AppTag'),
+      renderPreview('AppAlert'),
+      renderPreview('AppEmpty'),
+    ])
+
+    expect(tag).toContain('已发布')
+    expect(tag).not.toContain('配置已保存')
+    expect(tag).not.toContain('暂无待发布的组件包')
+    expect(alert).toContain('配置已保存')
+    expect(alert).not.toContain('已发布')
+    expect(alert).not.toContain('暂无待发布的组件包')
+    expect(empty).toContain('暂无待发布的组件包')
+    expect(empty).not.toContain('已发布')
+    expect(empty).not.toContain('配置已保存')
+  })
+
+  it('marks the return control before the editor heading on the topbar left', async () => {
+    const source = await readFile(resolve('apps/web/src/pages/ThemeEditorPage.vue'), 'utf8')
+    const returnMarker = source.indexOf('data-return-placement="topbar-left"')
+
+    expect(returnMarker).toBeGreaterThan(-1)
+    expect(returnMarker).toBeLessThan(source.indexOf('theme-editor__breadcrumb'))
+    expect(returnMarker).toBeLessThan(source.indexOf('theme-editor__top-actions'))
   })
 
   it('renders the Dialog fixture as an in-place preview rather than a modal overlay', async () => {

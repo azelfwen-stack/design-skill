@@ -164,12 +164,14 @@ async function publish(): Promise<void> {
   <SdSideLayout class="theme-editor">
     <template #top>
       <div class="theme-editor__topbar">
-        <div>
-          <p class="theme-editor__breadcrumb">资产中心 / {{ isComponentEditor ? '基础组件包' : '教育管理主题' }}</p>
-          <strong>{{ isComponentEditor ? '资产编辑器' : 'AppButton 草稿编辑器' }}</strong>
+        <div class="theme-editor__topbar-left">
+          <AppButton data-return-placement="topbar-left" @click="returnToAssets">返回资产中心</AppButton>
+          <div>
+            <p class="theme-editor__breadcrumb">资产中心 / {{ isComponentEditor ? '基础组件包' : '教育管理主题' }}</p>
+            <strong>{{ isComponentEditor ? '资产编辑器' : 'AppButton 草稿编辑器' }}</strong>
+          </div>
         </div>
         <div class="theme-editor__top-actions">
-          <AppButton @click="returnToAssets">返回资产中心</AppButton>
           <span class="theme-editor__draft-status"><i />{{ editorStatus }}</span>
           <span class="theme-editor__unsaved-status">{{ unsavedStatus }}</span>
           <AppButton :loading="editor.isSaving" :disabled="!editor.isEditable || !editor.hasUnsavedChanges" @click="editor.saveNow">保存草稿</AppButton>
@@ -357,11 +359,12 @@ async function publish(): Promise<void> {
 </template>
 
 <style scoped>
-.theme-editor__topbar, .theme-editor__top-actions, .theme-editor__summary, .theme-editor__preview-card header, .theme-editor__state-list > div, .theme-editor__field-pair { align-items: center; display: flex; }
+.theme-editor__topbar, .theme-editor__topbar-left, .theme-editor__top-actions, .theme-editor__summary, .theme-editor__preview-card header, .theme-editor__state-list > div, .theme-editor__field-pair { align-items: center; display: flex; }
 .theme-editor__topbar, .theme-editor__summary { height: 100%; justify-content: space-between; padding: 0 var(--space-6); }
 .theme-editor__breadcrumb, h1, h2, p { margin: 0; }
 .theme-editor__breadcrumb, .theme-editor__preview-card header p, .theme-editor__summary p, small { color: var(--el-text-color-regular); font-size: 12px; }
 .theme-editor__top-actions { gap: var(--space-2); }
+.theme-editor__topbar-left { gap: var(--space-3); }
 .theme-editor__draft-status { align-items: center; color: var(--el-text-color-regular); display: inline-flex; font-size: 13px; gap: var(--space-1); }
 .theme-editor__draft-status i { background: var(--app-success); border-radius: 50%; height: 8px; width: 8px; }
 .theme-editor__unsaved-status { color: var(--el-text-color-regular); font-size: 12px; }

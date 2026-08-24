@@ -57,7 +57,7 @@ const rows = [
     </div>
 
     <div v-else-if="definition.id === 'AppSelect'" class="component-preview-fixture__stack">
-      <AppSelect model-value="research" :options="options" open />
+      <AppSelect model-value="research" :options="options" />
       <AppSelect model-value="course" :options="options" />
       <AppSelect error model-value="" :options="options" />
       <AppSelect disabled model-value="class" :options="options" />
@@ -74,10 +74,16 @@ const rows = [
       将当前受控配置发布为不可变版本，历史版本不会被修改。
     </AppDialog>
 
-    <div v-else class="component-preview-fixture__feedback">
+    <div v-else-if="definition.id === 'AppTag'" class="component-preview-fixture__feedback">
       <AppTag type="success">已发布</AppTag>
       <AppTag type="warning">待确认</AppTag>
+    </div>
+
+    <div v-else-if="definition.id === 'AppAlert'" class="component-preview-fixture__feedback">
       <AppAlert title="配置已保存" description="所有状态反馈组件使用固定受控样式。" type="success" />
+    </div>
+
+    <div v-else-if="definition.id === 'AppEmpty'" class="component-preview-fixture__feedback">
       <AppEmpty description="暂无待发布的组件包" />
     </div>
   </section>
