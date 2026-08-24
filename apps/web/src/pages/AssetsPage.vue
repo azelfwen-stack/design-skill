@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { assetEntryActions, type AssetEntryAction } from '../asset-entry.js'
 import { createDraft, listAssets, type AssetSummary } from '../services/api.js'
 import AppButton from '../ui/AppButton.vue'
 import AppInput from '../ui/AppInput.vue'
@@ -35,7 +36,7 @@ const columns = [
 const tableRows = computed(() => assets.value
   .filter((asset) => `${asset.name} ${asset.key}`.toLowerCase().includes(searchTerm.value.toLowerCase()))
   .map((asset) => ({
-    drafts: asset.draftCount ? `${asset.draftCount} 个草稿` : '无草稿',
+    drafts: asset.latestDraftId ? `${asset.draftCount} 个草稿 · 可继续编辑` : '无草稿',
     asset,
     name: `${asset.name} (${asset.key})`,
     operation: '',
@@ -60,8 +61,12 @@ async function loadAssets() {
   }
 }
 
-async function copyTheme(asset: AssetSummary) {
-  if (asset.key !== 'education-light' || !asset.latestPublishedVersion) return
+async function runAction(asset: AssetSummary, action: AssetEntryAction) {
+  if (action.kind === 'resume' && asset.latestDraftId) {
+    window.location.hash = `#/editor/theme/${asset.latestDraftId}`
+    return
+  }
+  if (!asset.latestPublishedVersion) return
   errorMessage.value = ''
   try {
     const draft = await createDraft(asset.id, asset.latestPublishedVersion)
@@ -75,12 +80,6 @@ function typeLabel(type: string): string {
   return ({ base_component: '基础组件', icon_map: '图标映射', pattern: '页面模式', theme: '主题' } as Record<string, string>)[type] ?? type
 }
 
-function actionLabel(asset: AssetSummary): string {
-  if (asset.key === 'education-light') return '复制为草稿'
-  if (asset.type === 'base_component') return '进入编辑器（一期暂未开放）'
-  if (asset.type === 'profile') return '查看档案'
-  return '一期暂未开放'
-}
 </script>
 
 <template>
@@ -92,7 +91,7 @@ function actionLabel(asset: AssetSummary): string {
           <h1>资产中心</h1>
           <p>管理可编辑、可发布、可被 Skill 调用的设计资产</p>
         </div>
-        <AppButton type="primary" @click="window.location.hash = '#/profiles'">新建 Design Profile</AppButton>
+        <AppButton type="primary" @click="window.location.hash = '#/profiles/new'">新建 Design Profile</AppButton>
       </header>
     </template>
 
@@ -105,7 +104,7 @@ function actionLabel(asset: AssetSummary): string {
         <SdTreeItem :active="selectedType === 'icon_map'" @click="selectedType = 'icon_map'">图标映射</SdTreeItem>
         <SdTreeItem :active="selectedType === 'pattern'" @click="selectedType = 'pattern'">页面模式</SdTreeItem>
         <p>后续能力</p>
-        <SdTreeItem @click="window.location.hash = '#/profiles'">Design Profile</SdTreeItem>
+        <SdTreeItem @click="window.location.hash = '#/profiles/new'">Design Profile</SdTreeItem>
       </nav>
     </template>
 
@@ -121,13 +120,15 @@ function actionLabel(asset: AssetSummary): string {
       <AppTable :columns="columns" :rows="tableRows">
         <template #operation="{ row }">
           <AppButton
-            :disabled="row.asset.key !== 'education-light'"
-            @click="copyTheme(row.asset)"
-          >{{ actionLabel(row.asset) }}</AppButton>
+            v-for="action in assetEntryActions(row.asset)"
+            :key="action.kind"
+            :type="action.kind === 'resume' ? 'primary' : 'default'"
+            @click="runAction(row.asset, action)"
+          >{{ action.label }}</AppButton>
         </template>
       </AppTable>
       <div v-if="!isLoading && !assets.length" class="assets-page__empty">
-        <p>先从 education-light 主题开始。</p>
+        <p>选择可编辑主题或基础组件开始。</p>
         <AppButton @click="selectedType = 'theme'">查看预置主题</AppButton>
       </div>
     </section>
@@ -135,12 +136,12 @@ function actionLabel(asset: AssetSummary): string {
     <template #right>
       <aside class="assets-page__context">
         <strong>草稿规则</strong>
-        <p>仅 education-light 主题可从精确发布版本复制为草稿。</p>
+        <p>education-light 主题和 @org/ui-vue 基础组件包可从精确发布版本新建草稿。</p>
         <p>已发布版本不会被草稿保存改写。</p>
       </aside>
     </template>
 
-    <template #bottom><div class="assets-page__footer">选择主题后将进入草稿编辑工作台。</div></template>
+    <template #bottom><div class="assets-page__footer">选择可编辑资产后将进入草稿编辑工作台。</div></template>
   </SdSideLayout>
 </template>
 

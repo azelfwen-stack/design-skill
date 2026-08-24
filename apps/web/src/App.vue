@@ -4,14 +4,10 @@ import AssetsPage from './pages/AssetsPage.vue'
 import ThemeEditorPage from './pages/ThemeEditorPage.vue'
 import ProfilesPage from './pages/ProfilesPage.vue'
 import ProfileVersionPage from './pages/ProfileVersionPage.vue'
+import { resolveRoute } from './routes.js'
 
 const currentHash = ref(window.location.hash)
-const draftId = computed(() => currentHash.value.match(/^#\/editor\/theme\/(.+)$/)?.[1] ?? '')
-const profileVersion = computed(() => {
-  const match = currentHash.value.match(/^#\/profiles\/([^/]+)\/versions\/([^/]+)$/)
-  return match ? { profileKey: match[1], version: match[2] } : undefined
-})
-const isProfilesRoute = computed(() => currentHash.value === '#/profiles')
+const route = computed(() => resolveRoute(currentHash.value))
 
 function syncRoute() {
   currentHash.value = window.location.hash
@@ -25,8 +21,8 @@ onUnmounted(() => window.removeEventListener('hashchange', syncRoute))
 </script>
 
 <template>
-  <ThemeEditorPage v-if="draftId" :draft-id="draftId" />
-  <ProfileVersionPage v-else-if="profileVersion" :profile-key="profileVersion.profileKey" :version="profileVersion.version" />
-  <ProfilesPage v-else-if="isProfilesRoute" />
+  <ThemeEditorPage v-if="route.kind === 'editor'" :draft-id="route.draftId" />
+  <ProfileVersionPage v-else-if="route.kind === 'profileVersion'" :profile-key="route.profileKey" :version="route.version" />
+  <ProfilesPage v-else-if="route.kind === 'profiles'" :open-create="route.openCreate" />
   <AssetsPage v-else />
 </template>

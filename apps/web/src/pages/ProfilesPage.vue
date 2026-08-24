@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   createProfile,
   listAssets,
@@ -16,10 +16,13 @@ import AppTable from '../ui/AppTable.vue'
 import SdSideLayout from '../ui/SdSideLayout.vue'
 import SdTreeItem from '../ui/SdTreeItem.vue'
 
+const props = defineProps<{ openCreate: boolean }>()
+
 const assets = ref<AssetSummary[]>([])
 const errorMessage = ref('')
 const isCreating = ref(false)
 const isDrawerOpen = ref(false)
+const areAssetsLoaded = ref(false)
 const profiles = ref<ProfileSummary[]>([])
 const form = ref({
   baseComponentVersionId: '', iconMapVersionId: '', name: '', patternVersionId: '', profileKey: '', themeVersionId: '', version: '0.1.0',
@@ -47,6 +50,7 @@ const canCreate = computed(() => Boolean(
 ))
 
 onMounted(() => void load())
+watch(() => props.openCreate, () => openDrawerForRoute())
 
 async function load() {
   errorMessage.value = ''
@@ -55,6 +59,8 @@ async function load() {
     profiles.value = profileItems
     assets.value = assetItems
     setDefaults()
+    areAssetsLoaded.value = true
+    openDrawerForRoute()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '档案列表暂不可用。'
   }
@@ -73,10 +79,19 @@ function setDefaults() {
   form.value.patternVersionId ||= patternOptions.value[0]?.value ?? ''
 }
 
+function openDrawerForRoute() {
+  if (props.openCreate && areAssetsLoaded.value) openDrawer()
+}
+
 function openDrawer() {
   errorMessage.value = ''
   isDrawerOpen.value = true
   setDefaults()
+}
+
+function closeDrawer() {
+  isDrawerOpen.value = false
+  window.location.hash = '#/profiles'
 }
 
 async function createAndPublish() {
@@ -92,7 +107,7 @@ async function createAndPublish() {
       themeVersionId: form.value.themeVersionId,
     })
     await publishProfile(created.profileId, form.value.version.trim())
-    isDrawerOpen.value = false
+    closeDrawer()
     form.value.name = ''
     form.value.profileKey = ''
     await load()
@@ -118,7 +133,7 @@ function viewProfile(profile: ProfileSummary) {
     <template #top>
       <header class="profiles-page__header">
         <div><p class="profiles-page__eyebrow">设计资产平台</p><h1>Design Profile</h1><p>组合已发布资产，并显式锁定精确版本。</p></div>
-        <AppButton type="primary" @click="openDrawer">新建档案</AppButton>
+        <AppButton type="primary" @click="window.location.hash = '#/profiles/new'">新建档案</AppButton>
       </header>
     </template>
     <template #left>
@@ -132,7 +147,7 @@ function viewProfile(profile: ProfileSummary) {
     </section>
     <template #right><aside class="profiles-page__context"><strong>版本锁定规则</strong><p>仅可选择已发布资产的精确版本。</p><p>发布后 manifest 不可修改。</p></aside></template>
     <section v-if="isDrawerOpen" class="profiles-page__drawer" aria-label="新建 Design Profile">
-      <div class="profiles-page__drawer-head"><h2>新建档案</h2><AppButton @click="isDrawerOpen = false">取消</AppButton></div>
+      <div class="profiles-page__drawer-head"><h2>新建档案</h2><AppButton @click="closeDrawer">取消</AppButton></div>
       <div class="profiles-page__form">
         <label>名称<AppInput v-model="form.name" placeholder="教育管理后台" /></label>
         <label>Profile Key<AppInput v-model="form.profileKey" placeholder="edu-admin" /></label>

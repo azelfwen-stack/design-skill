@@ -20,6 +20,8 @@ export type AssetSummary = {
   id: string
   key: string
   lastUpdated: string | null
+  latestDraftId: string | null
+  latestDraftUpdatedAt: string | null
   latestPublishedVersion: string | null
   latestPublishedVersionId: string | null
   name: string

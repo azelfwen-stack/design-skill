@@ -40,6 +40,27 @@ describe('asset drafts API', () => {
     })
   })
 
+  it('includes the most recently updated draft in asset list metadata', async () => {
+    const server = createTestServer()
+    const firstDraftId = await createDraft(server)
+    const secondDraftId = await createDraft(server)
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/v1/assets?type=theme',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({
+      items: [expect.objectContaining({
+        draftCount: 2,
+        latestDraftId: secondDraftId,
+        latestDraftUpdatedAt: expect.any(String),
+      })],
+    })
+    expect(response.json().items[0].latestDraftId).not.toBe(firstDraftId)
+  })
+
   it('copies the complete education-light@0.1.0 snapshot into a readable draft', async () => {
     const server = createTestServer()
     const createResponse = await server.inject({
