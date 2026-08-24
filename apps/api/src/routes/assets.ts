@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { randomUUID } from 'node:crypto'
+import { normalizeThemePayload } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 
 type AssetRow = {
@@ -142,10 +143,13 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
     }
 
     const draftId = `draft:${randomUUID()}`
+    const draftPayload = asset.asset_key === 'education-light' && asset.type === 'theme'
+      ? JSON.stringify(normalizeThemePayload(JSON.parse(baseVersion.payload_json) as unknown))
+      : baseVersion.payload_json
     db.prepare(`
       INSERT INTO asset_drafts (id, asset_id, base_version_id, payload_json, updated_by)
       VALUES (?, ?, ?, ?, ?)
-    `).run(draftId, assetId, baseVersion.id, baseVersion.payload_json, actorId(request.headers['x-actor-id']))
+    `).run(draftId, assetId, baseVersion.id, draftPayload, actorId(request.headers['x-actor-id']))
 
     return reply.code(201).send({ draftId, revision: 1 })
   })

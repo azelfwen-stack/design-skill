@@ -27,12 +27,18 @@ describe('design profile API', () => {
       payload: {
         revision: 1,
         payload: {
-          buttonHeight: 36,
-          colorPrimary: '#1677FF',
-          horizontalPadding: 20,
-          iconGap: 12,
-          radius: 12,
-          shadow: 'medium',
+          schemaVersion: 2,
+          tokens: {
+            color: {
+              brandPrimary: '#1677FF', success: '#67C23A', warning: '#E6A23C', danger: '#F56C6C', info: '#909399',
+              textPrimary: '#303133', textRegular: '#606266', textSecondary: '#909399', backgroundPage: '#F5F7FA',
+              backgroundSurface: '#FFFFFF', borderDefault: '#DCDFE6',
+            },
+            spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
+            radius: { sm: 4, md: 12, lg: 12 },
+            shadow: { card: 'medium', raised: 'medium' },
+          },
+          components: { AppButton: { height: 36, horizontalPadding: 20, iconGap: 12 } },
         },
       },
     })

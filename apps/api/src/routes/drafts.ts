@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { validateComponentPackagePayload } from '../../../../packages/contracts/src/components.js'
-import { validateEducationLightAppButtonPayload } from '../../../../packages/contracts/src/theme.js'
+import { normalizeThemePayload, validateThemePayload } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 import { publishDraft, validateDraftForPublish } from '../services/publish-service.js'
 
@@ -51,7 +51,7 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
       })
     }
     if (!validation.valid) {
-      return reply.code(422).send({
+      return reply.code(isEducationLightTheme(draft) ? 400 : 422).send({
         code: 'DRAFT_PAYLOAD_INVALID',
         message: validation.message,
         details: { fields: validation.errors },
@@ -135,10 +135,10 @@ function validateDraftPayload(draft: DraftRow, payload: Record<string, unknown>)
     }
   }
 
-  const validation = validateEducationLightAppButtonPayload(payload)
+  const validation = validateThemePayload(payload)
   return {
     errors: validation.errors,
-    message: 'Draft payload contains unsupported or invalid AppButton values.',
+    message: 'Draft payload contains unsupported or invalid Theme values.',
     valid: validation.valid,
   }
 }
@@ -150,10 +150,16 @@ function toDraftResponse(draft: DraftRow) {
     basePayload: JSON.parse(draft.base_payload_json) as Record<string, unknown>,
     baseVersion: draft.base_version,
     draftId: draft.id,
-    payload: JSON.parse(draft.payload_json) as Record<string, unknown>,
+    payload: isEducationLightTheme(draft)
+      ? normalizeThemePayload(JSON.parse(draft.payload_json) as unknown)
+      : JSON.parse(draft.payload_json) as Record<string, unknown>,
     revision: draft.revision,
     updatedAt: draft.updated_at,
   }
+}
+
+function isEducationLightTheme(draft: { asset_key: string; asset_type: string }): boolean {
+  return draft.asset_key === 'education-light' && draft.asset_type === 'theme'
 }
 
 function actorId(actorHeader: string | string[] | undefined): string {

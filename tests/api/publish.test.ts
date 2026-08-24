@@ -6,12 +6,18 @@ import { registerAssetRoutes } from '../../apps/api/src/routes/assets.js'
 import { registerDraftRoutes } from '../../apps/api/src/routes/drafts.js'
 
 const completeThemePayload = {
-  buttonHeight: 36,
-  colorPrimary: '#1677FF',
-  horizontalPadding: 20,
-  iconGap: 12,
-  radius: 12,
-  shadow: 'medium',
+  schemaVersion: 2,
+  tokens: {
+    color: {
+      brandPrimary: '#1677FF', success: '#67C23A', warning: '#E6A23C', danger: '#F56C6C', info: '#909399',
+      textPrimary: '#303133', textRegular: '#606266', textSecondary: '#909399', backgroundPage: '#F5F7FA',
+      backgroundSurface: '#FFFFFF', borderDefault: '#DCDFE6',
+    },
+    spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
+    radius: { sm: 4, md: 12, lg: 12 },
+    shadow: { card: 'medium', raised: 'medium' },
+  },
+  components: { AppButton: { height: 36, horizontalPadding: 20, iconGap: 12 } },
 }
 
 describe('theme draft publishing API', () => {
@@ -51,13 +57,16 @@ describe('theme draft publishing API', () => {
     expect(response.statusCode).toBe(200)
   }
 
-  it('rejects invalid Theme color and height during validation', async () => {
+  it('rejects invalid v2 Theme color and height during validation', async () => {
     const { db, server } = createTestServer()
     const draftId = await createDraft(server)
     db.prepare('UPDATE asset_drafts SET payload_json = ? WHERE id = ?').run(JSON.stringify({
       ...completeThemePayload,
-      buttonHeight: 30,
-      colorPrimary: '#blue',
+      tokens: {
+        ...completeThemePayload.tokens,
+        color: { ...completeThemePayload.tokens.color, brandPrimary: '#blue' },
+      },
+      components: { AppButton: { ...completeThemePayload.components.AppButton, height: 30 } },
     }), draftId)
 
     const response = await server.inject({ method: 'POST', url: `/api/v1/drafts/${draftId}/validate` })
@@ -65,7 +74,7 @@ describe('theme draft publishing API', () => {
     expect(response.statusCode).toBe(422)
     expect(response.json()).toMatchObject({
       code: 'DRAFT_PAYLOAD_INVALID',
-      details: { fields: { buttonHeight: expect.any(String), colorPrimary: expect.any(String) } },
+      details: { fields: { 'components.AppButton.height': expect.any(String), 'tokens.color.brandPrimary': expect.any(String) } },
     })
   })
 
@@ -84,6 +93,21 @@ describe('theme draft publishing API', () => {
 
     expect(response.statusCode).toBe(422)
     expect(response.json()).toMatchObject({ code: 'BASE_VERSION_REQUIRED' })
+  })
+
+  it('persists a normalized v2 draft without rewriting the legacy published row', async () => {
+    const { db, server } = createTestServer()
+    const draftId = await createDraft(server)
+
+    expect(db.prepare('SELECT payload_json FROM asset_drafts WHERE id = ?').get(draftId)).toEqual({
+      payload_json: expect.stringContaining('"schemaVersion":2'),
+    })
+    expect(db.prepare(`
+      SELECT payload_json FROM asset_versions
+      WHERE id = 'asset-version:education-light:0.1.0'
+    `).get()).toEqual({
+      payload_json: JSON.stringify({ buttonHeight: 32, colorPrimary: '#409EFF', radius: 8 }),
+    })
   })
 
   it('rejects malformed, duplicate, and non-incremented publish versions', async () => {

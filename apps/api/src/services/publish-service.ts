@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { validateComponentPackagePayload } from '../../../../packages/contracts/src/components.js'
+import { validateThemePayload } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
-import { validateThemeTokens } from './token-validator.js'
 
 type DraftForPublish = {
   asset_id: string
@@ -157,7 +157,7 @@ function validateDraft(draft: DraftForPublish): DraftValidationResult {
     }
   }
 
-  const tokenValidation = validateThemeTokens(JSON.parse(draft.payload_json) as unknown)
+  const tokenValidation = validateThemePayload(parsePayload(draft.payload_json))
   if (!tokenValidation.valid) {
     return {
       valid: false,
