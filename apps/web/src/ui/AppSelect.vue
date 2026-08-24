@@ -47,11 +47,11 @@ function updateValue(value: unknown): void {
 </template>
 
 <style>
-.app-select { --el-select-input-focus-border-color: var(--sd-select-focus-border-color, var(--el-color-primary)); --el-select-width: 100%; }
-.app-select .el-select__wrapper { background: var(--app-surface); border-radius: var(--sd-select-radius, var(--el-border-radius-base)); box-shadow: 0 0 0 1px var(--sd-select-border-color, var(--el-border-color)) inset; min-height: var(--sd-select-height, 32px); padding-inline: var(--sd-select-horizontal-padding, 12px); }
-.app-select .el-select__wrapper.is-focused { box-shadow: 0 0 0 1px var(--sd-select-focus-border-color, var(--el-color-primary)) inset; }
-.app-select.app-select--error .el-select__wrapper { box-shadow: 0 0 0 1px var(--el-color-danger) inset; }
-.app-select__popper.el-popper { border-color: var(--sd-select-focus-border-color, var(--el-border-color-light)); border-radius: var(--sd-select-dropdown-radius, var(--el-border-radius-base)); }
-.app-select__popper .el-select-dropdown__item { height: var(--sd-select-option-height, 32px); line-height: var(--sd-select-option-height, 32px); padding-inline: var(--sd-select-horizontal-padding, 12px); }
-.app-select__popper .el-select-dropdown__item.is-selected { background: var(--sd-select-selected-background, var(--app-selected-bg)); }
+.app-select { --el-select-input-focus-border-color: var(--sd-select-focus-border-color, var(--theme-color-brand-primary, var(--el-color-primary))); --el-select-width: 100%; }
+.app-select .el-select__wrapper { background: var(--sd-select-background, var(--theme-color-background-surface, var(--app-surface))); border-radius: var(--sd-select-radius, var(--theme-radius-md, var(--el-border-radius-base))); box-shadow: 0 0 0 1px var(--sd-select-border-color, var(--theme-color-border-default, var(--el-border-color))) inset; color: var(--sd-select-text-color, var(--theme-color-text-primary, var(--el-text-color-primary))); min-height: var(--sd-select-height, 32px); padding-inline: var(--sd-select-horizontal-padding, var(--theme-spacing-md, 12px)); }
+.app-select .el-select__wrapper.is-focused { box-shadow: 0 0 0 1px var(--sd-select-focus-border-color, var(--theme-color-brand-primary, var(--el-color-primary))) inset; }
+.app-select.app-select--error .el-select__wrapper { box-shadow: 0 0 0 1px var(--sd-select-error-border-color, var(--theme-color-danger, var(--el-color-danger))) inset; }
+.app-select__popper.el-popper { background: var(--sd-select-dropdown-background, var(--theme-color-background-surface, var(--app-surface))); border-color: var(--sd-select-focus-border-color, var(--theme-color-border-default, var(--el-border-color-light))); border-radius: var(--sd-select-dropdown-radius, var(--theme-radius-md, var(--el-border-radius-base))); box-shadow: var(--sd-select-dropdown-shadow, var(--theme-shadow-raised, var(--el-box-shadow-light))); }
+.app-select__popper .el-select-dropdown__item { color: var(--sd-select-option-text-color, var(--theme-color-text-regular, var(--el-text-color-regular))); height: var(--sd-select-option-height, var(--theme-spacing-xl, 32px)); line-height: var(--sd-select-option-height, var(--theme-spacing-xl, 32px)); padding-inline: var(--sd-select-horizontal-padding, var(--theme-spacing-md, 12px)); }
+.app-select__popper .el-select-dropdown__item.is-selected { background: var(--sd-select-selected-background, var(--theme-color-background-page, var(--app-selected-bg))); }
 </style>

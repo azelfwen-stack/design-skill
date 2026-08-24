@@ -56,8 +56,9 @@ const buttonStyle = computed(() => {
 </template>
 
 <style>
-.app-button.el-button { border-radius: var(--sd-button-radius, var(--el-border-radius-base)); box-shadow: var(--sd-button-shadow, none); gap: var(--sd-button-icon-gap, 8px); height: var(--sd-button-height, 32px); padding-inline: var(--sd-button-horizontal-padding, 16px); }
-.app-button.el-button--primary { --el-button-bg-color: var(--sd-button-primary-color, var(--el-color-primary)); --el-button-border-color: var(--sd-button-primary-color, var(--el-color-primary)); }
-.app-button.el-button--danger { --el-button-bg-color: var(--sd-button-danger-color, var(--el-color-danger)); --el-button-border-color: var(--sd-button-danger-color, var(--el-color-danger)); }
-.app-button.el-button.is-disabled { --el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5)); --el-button-disabled-border-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5)); }
+.app-button.el-button { border-radius: var(--sd-button-radius, var(--theme-radius-md, var(--el-border-radius-base))); box-shadow: var(--sd-button-shadow, var(--theme-shadow-card, none)); gap: var(--sd-button-icon-gap, var(--theme-component-app-button-icon-gap, var(--theme-spacing-sm, 8px))); height: var(--sd-button-height, var(--theme-component-app-button-height, 32px)); padding-inline: var(--sd-button-horizontal-padding, var(--theme-component-app-button-horizontal-padding, 16px)); }
+.app-button.el-button:not(.el-button--primary):not(.el-button--danger) { --el-button-bg-color: var(--sd-button-background, var(--theme-color-background-surface, var(--app-surface))); --el-button-border-color: var(--sd-button-border-color, var(--theme-color-border-default, var(--el-border-color))); }
+.app-button.el-button--primary { --el-button-bg-color: var(--sd-button-primary-color, var(--theme-color-brand-primary, var(--el-color-primary))); --el-button-border-color: var(--sd-button-primary-color, var(--theme-color-brand-primary, var(--el-color-primary))); }
+.app-button.el-button--danger { --el-button-bg-color: var(--sd-button-danger-color, var(--theme-color-danger, var(--el-color-danger))); --el-button-border-color: var(--sd-button-danger-color, var(--theme-color-danger, var(--el-color-danger))); }
+.app-button.el-button.is-disabled { --el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--theme-color-info, var(--el-color-primary-light-5))); --el-button-disabled-border-color: var(--sd-button-disabled-color, var(--theme-color-info, var(--el-color-primary-light-5))); }
 </style>

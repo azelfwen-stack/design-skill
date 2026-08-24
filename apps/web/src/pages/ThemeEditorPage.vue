@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { ComponentField, ComponentId, EditableComponentId } from '../../../../packages/contracts/src/components.js'
 import ComponentPreviewFixture from '../preview/ComponentPreviewFixture.vue'
 import ListPageFixture from '../preview/ListPageFixture.vue'
+import ThemeTokenFixture from '../preview/ThemeTokenFixture.vue'
 import { publishDraft, validateDraft } from '../services/api.js'
 import { cancelAssetReturn, discardAndLeave, requestAssetReturn, saveAndLeave } from '../editor-leave.js'
 import { useEditorStore } from '../stores/editor.js'
@@ -264,21 +265,21 @@ async function publish(): Promise<void> {
       <template v-else>
       <article class="theme-editor__preview-card">
         <header><div><h1>{{ selectedThemeSection.label }}</h1><p>基于 API Theme Schema · {{ selectedThemeSection.id }}</p></div><span>实时预览</span></header>
-        <h2>{{ selectedThemeSection.label }}样式预览</h2>
-        <div class="theme-editor__state-list">
-          <div><span>主按钮</span><AppButton type="primary" :theme="buttonPreviewTheme">确认</AppButton><AppButton type="primary" :theme="buttonPreviewTheme">新建资产</AppButton></div>
-          <div><span>默认</span><AppButton :theme="buttonPreviewTheme">取消</AppButton><AppButton :theme="buttonPreviewTheme">查看详情</AppButton></div>
-          <div><span>危险</span><AppButton type="danger" :theme="buttonPreviewTheme">删除</AppButton><AppButton type="danger" :theme="buttonPreviewTheme">移除成员</AppButton></div>
-          <div><span>禁用</span><AppButton type="primary" disabled :theme="buttonPreviewTheme">提交</AppButton><AppButton disabled :theme="buttonPreviewTheme">不可用</AppButton></div>
-          <div><span>加载</span><AppButton type="primary" loading :theme="buttonPreviewTheme">保存</AppButton><AppButton loading :theme="buttonPreviewTheme">同步</AppButton></div>
-          <div><span>图标间距</span><AppButton type="primary" :theme="buttonPreviewTheme">新增并继续</AppButton><AppButton :theme="buttonPreviewTheme">刷新列表</AppButton></div>
-        </div>
+        <ThemeTokenFixture :impacts="selectedThemeImpacts" :section="selectedThemeSection.id" :theme="editor.payload" />
       </article>
 
-      <article class="theme-editor__preview-card">
-        <header><div><h2>在页面中的预览（列表页）</h2><p>固定 fixture，不包含真实业务数据</p></div></header>
+      <article v-if="selectedThemeSection.id === 'componentDefaults'" class="theme-editor__preview-card">
+        <header><div><h2>Button 状态预览</h2><p>主题内默认值仅影响未被组件包覆写的属性</p></div></header>
+        <div class="theme-editor__state-list">
+          <div><span>主按钮</span><AppButton type="primary">确认</AppButton><AppButton type="primary">新建资产</AppButton></div>
+          <div><span>默认</span><AppButton>取消</AppButton><AppButton>查看详情</AppButton></div>
+          <div><span>危险</span><AppButton type="danger">删除</AppButton><AppButton type="danger">移除成员</AppButton></div>
+          <div><span>禁用</span><AppButton type="primary" disabled>提交</AppButton><AppButton disabled>不可用</AppButton></div>
+          <div><span>加载</span><AppButton type="primary" loading>保存</AppButton><AppButton loading>同步</AppButton></div>
+          <div><span>图标间距</span><AppButton type="primary">新增并继续</AppButton><AppButton>刷新列表</AppButton></div>
+        </div>
+        <header class="theme-editor__list-preview-header"><div><h2>在页面中的预览（列表页）</h2><p>固定 fixture，不包含真实业务数据</p></div></header>
         <ListPageFixture :theme="buttonPreviewTheme" />
-        <footer class="theme-editor__impact"><span>影响范围</span><span v-for="impact in selectedThemeImpacts" :key="impact">{{ impact }}</span></footer>
       </article>
       </template>
     </section>
@@ -437,9 +438,7 @@ h1, h2 { font-size: 16px; }
 .theme-editor__state-list { display: grid; gap: var(--space-2); }
 .theme-editor__state-list > div { gap: var(--space-2); min-height: calc(var(--preview-button-height) + var(--space-2)); }
 .theme-editor__state-list > div > span { color: var(--el-text-color-regular); flex: 0 0 80px; font-size: 13px; }
-.theme-editor__impact { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
-.theme-editor__impact span { background: var(--app-selected-bg); border-radius: var(--el-border-radius-base); color: var(--el-color-primary); font-size: 12px; padding: var(--space-1) var(--space-2); }
-.theme-editor__impact span:first-child { background: transparent; color: var(--el-text-color-regular); padding-left: 0; }
+.theme-editor__list-preview-header { margin-top: var(--space-5); }
 .theme-editor__inspector { display: grid; gap: var(--space-5); padding: var(--space-4); }
 .theme-editor__tabs { border-bottom: 1px solid var(--el-border-color); display: flex; gap: var(--space-3); padding-bottom: var(--space-3); }
 .theme-editor__tabs strong { color: var(--el-color-primary); font-size: 13px; }

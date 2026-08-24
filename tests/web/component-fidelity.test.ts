@@ -55,8 +55,8 @@ describe('component fidelity', () => {
 
     expect(html).toContain('--sd-button-disabled-color:#123456')
     expect(html).toContain('is-disabled')
-    expect(source).toContain('--el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5))')
-    expect(source).toContain('--el-button-disabled-border-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5))')
+    expect(source).toContain('--el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--theme-color-info, var(--el-color-primary-light-5)))')
+    expect(source).toContain('--el-button-disabled-border-color: var(--sd-button-disabled-color, var(--theme-color-info, var(--el-color-primary-light-5)))')
   })
 
   it('attaches Button preview variables to the actual Element Plus button root', async () => {
@@ -65,6 +65,28 @@ describe('component fidelity', () => {
     expect(source).toContain('<ElButton class="app-button"')
     expect(source).toContain('.app-button.el-button')
     expect(source).toContain('.app-button.el-button--primary')
+  })
+
+  it('places component overrides ahead of global Theme token fallbacks in every Theme wrapper', async () => {
+    const expectations = [
+      ['AppButton', '--sd-button-primary-color', '--theme-color-brand-primary'],
+      ['AppInput', '--sd-input-border-color', '--theme-color-border-default'],
+      ['AppSelect', '--sd-select-border-color', '--theme-color-border-default'],
+      ['AppTable', '--sd-table-border-color', '--theme-color-border-default'],
+      ['AppDialog', '--sd-dialog-radius', '--theme-radius-md'],
+    ] as const
+
+    for (const [wrapper, override, theme] of expectations) {
+      const source = await readFile(resolve(`apps/web/src/ui/${wrapper}.vue`), 'utf8')
+      expect(source).toContain(`var(${override}, var(${theme},`)
+    }
+  })
+
+  it('gives the non-preview Element Dialog the same direct Theme surface fallback', async () => {
+    const source = await readFile(resolve('apps/web/src/ui/AppDialog.vue'), 'utf8')
+
+    expect(source).toContain(':deep(.app-dialog) { background: var(--sd-dialog-background, var(--theme-color-background-surface, var(--app-surface)))')
+    expect(source).toContain('border: 1px solid var(--sd-dialog-border-color, var(--theme-color-border-default, var(--el-border-color)))')
   })
 
   it('renders a striped Table row separately from the hovered row', async () => {
@@ -77,8 +99,8 @@ describe('component fidelity', () => {
     expect(html.match(/<tbody[^>]*>/g)).toHaveLength(2)
     expect(firstTableRows).toHaveLength(3)
     expect(firstTableRows?.[0]).toContain('app-table__row--hover')
-    expect(source).toContain('tbody tr:nth-child(even) { background: var(--sd-table-stripe-background, transparent); }')
-    expect(source).toContain('.app-table__row--hover { background: var(--sd-table-hover-background, var(--app-selected-bg)) !important; }')
+    expect(source).toContain('tbody tr:nth-child(even) { background: var(--sd-table-stripe-background, var(--theme-color-background-page, transparent)); }')
+    expect(source).toContain('.app-table__row--hover { background: var(--sd-table-hover-background, var(--theme-color-background-page, var(--app-selected-bg))) !important; }')
   })
 
   it('opens one real Element Plus Select popper for the Select preview', async () => {

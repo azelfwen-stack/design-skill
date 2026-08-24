@@ -1,0 +1,68 @@
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
+import { ID_INJECTION_KEY, ZINDEX_INJECTION_KEY } from 'element-plus'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { resolve } from 'node:path'
+import { createServer, type ViteDevServer } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { themeDefaults, type ThemePayloadV2, type ThemeSectionId } from '../../packages/contracts/src/theme.js'
+
+let server: ViteDevServer
+
+beforeAll(async () => {
+  server = await createServer({
+    appType: 'custom',
+    configFile: false,
+    plugins: [vue()],
+    root: resolve('.'),
+    server: { fs: { strict: false }, middlewareMode: true },
+  })
+})
+
+afterAll(async () => {
+  await server?.close()
+})
+
+describe('theme token fixture', () => {
+  it('renders every promised wrapper in the colors fixture and preserves the supplied impact names', async () => {
+    const html = await renderFixture('colors', ['AppButton', 'AppInput', 'AppSelect', 'AppTable', 'AppDialog'])
+
+    for (const wrapper of ['AppButton', 'AppInput', 'AppSelect', 'AppTable', 'AppDialog']) {
+      expect(html).toContain(wrapper)
+    }
+    expect(html).toContain('影响 5 个组件')
+  })
+
+  it.each([
+    ['spacing', 'AppTable'],
+    ['shape', 'AppDialog'],
+    ['componentDefaults', 'AppButton'],
+  ] as const)('renders the %s fixture with a real %s wrapper', async (section, wrapper) => {
+    const html = await renderFixture(section, [wrapper])
+
+    expect(html).toContain(`theme-token-fixture--${section}`)
+    expect(html).toContain(wrapper)
+  })
+})
+
+async function renderFixture(section: ThemeSectionId, impacts: string[]): Promise<string> {
+  const { default: ThemeTokenFixture } = await server.ssrLoadModule('/apps/web/src/preview/ThemeTokenFixture.vue')
+  const app = createSSRApp(ThemeTokenFixture, { impacts, section, theme: alternateTheme() })
+  app.provide(ID_INJECTION_KEY, { current: 0, prefix: 1024 })
+  app.provide(ZINDEX_INJECTION_KEY, { current: 0 })
+  return renderToString(app)
+}
+
+function alternateTheme(): ThemePayloadV2 {
+  return {
+    ...themeDefaults,
+    components: { AppButton: { height: 40, horizontalPadding: 20, iconGap: 12 } },
+    tokens: {
+      ...themeDefaults.tokens,
+      color: { ...themeDefaults.tokens.color, brandPrimary: '#1677FF' },
+      radius: { ...themeDefaults.tokens.radius, md: 10, lg: 14 },
+      shadow: { ...themeDefaults.tokens.shadow, card: 'medium' },
+      spacing: { ...themeDefaults.tokens.spacing, md: 16 },
+    },
+  }
+}

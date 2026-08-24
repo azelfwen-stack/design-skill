@@ -44,16 +44,16 @@ const emit = defineEmits<{ 'update:visible': [value: boolean] }>()
 </template>
 
 <style scoped>
-:deep(.app-dialog) { border-radius: var(--sd-dialog-radius, 12px); width: min(100% - 32px, var(--sd-dialog-width, 480px)); }
-:deep(.app-dialog .el-dialog__header) { margin-right: 0; padding: var(--sd-dialog-header-padding, 20px); }
-:deep(.app-dialog .el-dialog__body) { padding: var(--sd-dialog-content-padding, 20px); }
-:deep(.app-dialog .el-dialog__footer) { display: flex; gap: var(--sd-dialog-footer-button-gap, 12px); justify-content: flex-end; padding: var(--sd-dialog-footer-padding, 20px); }
+:deep(.app-dialog) { background: var(--sd-dialog-background, var(--theme-color-background-surface, var(--app-surface))); border: 1px solid var(--sd-dialog-border-color, var(--theme-color-border-default, var(--el-border-color))); border-radius: var(--sd-dialog-radius, var(--theme-radius-md, 12px)); box-shadow: var(--sd-dialog-shadow, var(--theme-shadow-raised, var(--el-box-shadow-light))); width: min(100% - 32px, var(--sd-dialog-width, 480px)); }
+:deep(.app-dialog .el-dialog__header) { color: var(--sd-dialog-title-color, var(--theme-color-text-primary, var(--el-text-color-primary))); margin-right: 0; padding: var(--sd-dialog-header-padding, var(--theme-spacing-lg, 20px)); }
+:deep(.app-dialog .el-dialog__body) { color: var(--sd-dialog-text-color, var(--theme-color-text-regular, var(--el-text-color-regular))); padding: var(--sd-dialog-content-padding, var(--theme-spacing-lg, 20px)); }
+:deep(.app-dialog .el-dialog__footer) { display: flex; gap: var(--sd-dialog-footer-button-gap, var(--theme-spacing-md, 12px)); justify-content: flex-end; padding: var(--sd-dialog-footer-padding, var(--theme-spacing-lg, 20px)); }
 :deep(.el-overlay) { background-color: rgb(0 0 0 / var(--sd-dialog-mask-opacity, .5)); }
-.app-dialog--preview { background: var(--app-surface); border-radius: var(--sd-dialog-radius, 12px); box-shadow: var(--el-box-shadow-light); width: min(100%, var(--sd-dialog-width, 480px)); }
+.app-dialog--preview { background: var(--sd-dialog-background, var(--theme-color-background-surface, var(--app-surface))); border: 1px solid var(--sd-dialog-border-color, var(--theme-color-border-default, var(--el-border-color))); border-radius: var(--sd-dialog-radius, var(--theme-radius-md, 12px)); box-shadow: var(--sd-dialog-shadow, var(--theme-shadow-raised, var(--el-box-shadow-light))); width: min(100%, var(--sd-dialog-width, 480px)); }
 .app-dialog-preview { display: grid; min-height: 220px; overflow: hidden; place-items: center; position: relative; }
 .app-dialog__preview-backdrop { background-color: rgb(0 0 0 / var(--sd-dialog-mask-opacity, .5)); inset: 0; pointer-events: none; position: absolute; }
 .app-dialog-preview .app-dialog--preview { position: relative; }
-.app-dialog__header { font-weight: 600; padding: var(--sd-dialog-header-padding, 20px); }
-.app-dialog__body { padding: var(--sd-dialog-content-padding, 20px); }
-.app-dialog__footer { display: flex; gap: var(--sd-dialog-footer-button-gap, 12px); justify-content: flex-end; padding: var(--sd-dialog-footer-padding, 20px); }
+.app-dialog__header { color: var(--sd-dialog-title-color, var(--theme-color-text-primary, var(--el-text-color-primary))); font-weight: 600; padding: var(--sd-dialog-header-padding, var(--theme-spacing-lg, 20px)); }
+.app-dialog__body { color: var(--sd-dialog-text-color, var(--theme-color-text-regular, var(--el-text-color-regular))); padding: var(--sd-dialog-content-padding, var(--theme-spacing-lg, 20px)); }
+.app-dialog__footer { display: flex; gap: var(--sd-dialog-footer-button-gap, var(--theme-spacing-md, 12px)); justify-content: flex-end; padding: var(--sd-dialog-footer-padding, var(--theme-spacing-lg, 20px)); }
 </style>
