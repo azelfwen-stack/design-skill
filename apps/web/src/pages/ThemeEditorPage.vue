@@ -4,6 +4,7 @@ import type { ComponentField, ComponentId, EditableComponentId } from '../../../
 import ComponentPreviewFixture from '../preview/ComponentPreviewFixture.vue'
 import ListPageFixture from '../preview/ListPageFixture.vue'
 import { publishDraft, validateDraft } from '../services/api.js'
+import { cancelAssetReturn, discardAndLeave, requestAssetReturn, saveAndLeave } from '../editor-leave.js'
 import { useEditorStore, type ThemePayload } from '../stores/editor.js'
 import AppButton from '../ui/AppButton.vue'
 import AppInput from '../ui/AppInput.vue'
@@ -17,6 +18,7 @@ import SdTreeItem from '../ui/SdTreeItem.vue'
 const props = defineProps<{ draftId: string }>()
 const editor = useEditorStore()
 const isPublishDialogOpen = ref(false)
+const isLeaveDialogOpen = ref(false)
 const isPublishing = ref(false)
 const publishError = ref('')
 const publishedVersion = ref('')
@@ -101,6 +103,34 @@ function openPublishDialog() {
   isPublishDialogOpen.value = true
 }
 
+function returnToAssets(): void {
+  requestAssetReturn({
+    hasUnsavedChanges: () => editor.hasUnsavedChanges,
+    navigate: navigateAssets,
+    openConfirm: () => { isLeaveDialogOpen.value = true },
+  })
+}
+
+async function saveAndReturn(): Promise<void> {
+  await saveAndLeave({
+    hasUnsavedChanges: () => editor.hasUnsavedChanges,
+    navigate: navigateAssets,
+    saveNow: () => editor.saveNow(),
+  })
+}
+
+function discardAndReturn(): void {
+  discardAndLeave({ discardChanges: () => editor.discardChanges(), navigate: navigateAssets })
+}
+
+function cancelReturn(): void {
+  cancelAssetReturn(() => { isLeaveDialogOpen.value = false })
+}
+
+function navigateAssets(): void {
+  window.location.hash = '#/assets'
+}
+
 async function publish(): Promise<void> {
   publishError.value = ''
   publishedVersion.value = ''
@@ -139,6 +169,7 @@ async function publish(): Promise<void> {
           <strong>{{ isComponentEditor ? '资产编辑器' : 'AppButton 草稿编辑器' }}</strong>
         </div>
         <div class="theme-editor__top-actions">
+          <AppButton @click="returnToAssets">返回资产中心</AppButton>
           <span class="theme-editor__draft-status"><i />{{ editorStatus }}</span>
           <span class="theme-editor__unsaved-status">{{ unsavedStatus }}</span>
           <AppButton :loading="editor.isSaving" :disabled="!editor.isEditable || !editor.hasUnsavedChanges" @click="editor.saveNow">保存草稿</AppButton>
@@ -299,6 +330,17 @@ async function publish(): Promise<void> {
       </div>
     </template>
   </SdSideLayout>
+  <div v-if="isLeaveDialogOpen" class="theme-editor__publish-mask" role="presentation">
+    <section class="theme-editor__publish-dialog" role="dialog" aria-modal="true" aria-labelledby="leave-title">
+      <h2 id="leave-title">尚有未保存修改</h2>
+      <p>返回资产中心前，请选择如何处理当前修改。</p>
+      <footer>
+        <AppButton :disabled="editor.isSaving" @click="cancelReturn">取消</AppButton>
+        <AppButton :disabled="editor.isSaving" @click="discardAndReturn">放弃修改并返回</AppButton>
+        <AppButton type="primary" :loading="editor.isSaving" @click="saveAndReturn">保存草稿并返回</AppButton>
+      </footer>
+    </section>
+  </div>
   <div v-if="isPublishDialogOpen" class="theme-editor__publish-mask" role="presentation">
     <section class="theme-editor__publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-title">
       <h2 id="publish-title">发布 Theme 版本</h2>

@@ -70,7 +70,7 @@ const rows = [
       <AppTable empty :columns="columns" :rows="[]" />
     </div>
 
-    <AppDialog v-else-if="definition.id === 'AppDialog'" visible loading title="发布组件包">
+    <AppDialog v-else-if="definition.id === 'AppDialog'" visible loading preview title="发布组件包">
       将当前受控配置发布为不可变版本，历史版本不会被修改。
     </AppDialog>
 

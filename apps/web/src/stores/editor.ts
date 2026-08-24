@@ -177,6 +177,18 @@ export const useEditorStore = defineStore('theme-editor', {
         void this.saveNow()
       }, 500)
     },
+    discardChanges(): void {
+      if (this.saveTimer) clearTimeout(this.saveTimer)
+      this.saveTimer = undefined
+      this.errorMessage = ''
+      this.fieldErrors = {}
+      if (this.isComponentAssetDraft) {
+        this.componentOverrides = cloneComponentOverrides(this.savedComponentOverrides)
+      } else {
+        this.payload = { ...this.savedPayload }
+      }
+      this.status = 'saved'
+    },
     async saveNow(): Promise<void> {
       if (!this.isEditable || this.isSaving || !this.hasUnsavedChanges) return
       if (this.saveTimer) {

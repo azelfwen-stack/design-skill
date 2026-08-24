@@ -4,15 +4,25 @@ import AppButton from './AppButton.vue'
 
 const props = withDefaults(defineProps<{
   loading?: boolean
+  preview?: boolean
   title: string
   visible: boolean
-}>(), { loading: false })
+}>(), { loading: false, preview: false })
 
 const emit = defineEmits<{ 'update:visible': [value: boolean] }>()
 </script>
 
 <template>
+  <section v-if="props.preview && props.visible" class="app-dialog app-dialog--preview" role="group" :aria-label="title">
+    <header class="app-dialog__header">{{ title }}</header>
+    <div class="app-dialog__body"><slot>确认当前设置后将生成新的组件包版本。</slot></div>
+    <footer class="app-dialog__footer">
+      <AppButton :disabled="loading">取消</AppButton>
+      <AppButton type="primary" :loading="loading">确认发布</AppButton>
+    </footer>
+  </section>
   <ElDialog
+    v-else
     class="app-dialog"
     :close-on-click-modal="false"
     :close-on-press-escape="false"
@@ -36,4 +46,8 @@ const emit = defineEmits<{ 'update:visible': [value: boolean] }>()
 :deep(.app-dialog .el-dialog__body) { padding: var(--sd-dialog-content-padding, 20px); }
 :deep(.app-dialog .el-dialog__footer) { display: flex; gap: var(--sd-dialog-footer-button-gap, 12px); justify-content: flex-end; padding: var(--sd-dialog-footer-padding, 20px); }
 :deep(.el-overlay) { background-color: rgb(0 0 0 / var(--sd-dialog-mask-opacity, .5)); }
+.app-dialog--preview { background: var(--app-surface); border-radius: var(--sd-dialog-radius, 12px); box-shadow: var(--el-box-shadow-light); width: min(100%, var(--sd-dialog-width, 480px)); }
+.app-dialog__header { font-weight: 600; padding: var(--sd-dialog-header-padding, 20px); }
+.app-dialog__body { padding: var(--sd-dialog-content-padding, 20px); }
+.app-dialog__footer { display: flex; gap: var(--sd-dialog-footer-button-gap, 12px); justify-content: flex-end; padding: var(--sd-dialog-footer-padding, 20px); }
 </style>
