@@ -67,6 +67,22 @@ describe('component fidelity', () => {
     expect(source).toContain('.app-button.el-button--primary')
   })
 
+  it('maps the legacy Button theme input to Theme variables without defeating component overrides', async () => {
+    const { default: AppButton } = await server.ssrLoadModule('/apps/web/src/ui/AppButton.vue')
+    const html = await renderToString(createSSRApp({
+      render: () => h(AppButton, {
+        theme: { buttonHeight: 40, colorPrimary: '#1677FF', horizontalPadding: 20, iconGap: 12, radius: 10, shadow: 'medium' },
+        type: 'primary',
+      }, { default: () => '确认' }),
+    }))
+
+    expect(html).toContain('--theme-color-brand-primary:#1677FF')
+    expect(html).toContain('--theme-component-app-button-height:40px')
+    expect(html).toContain('--theme-radius-md:10px')
+    expect(html).not.toMatch(/(?:^|;)height:40px(?:;|\")/)
+    expect(html).not.toMatch(/(?:^|;)border-radius:10px(?:;|\")/)
+  })
+
   it('places component overrides ahead of global Theme token fallbacks in every Theme wrapper', async () => {
     const expectations = [
       ['AppButton', '--sd-button-primary-color', '--theme-color-brand-primary'],

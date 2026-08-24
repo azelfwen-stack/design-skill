@@ -16,8 +16,6 @@ const props = defineProps<{
 
 const previewStyle = computed(() => ({
   ...toThemeCssVariables(props.theme),
-  '--theme-shadow-card': shadowValue(props.theme.tokens.shadow.card),
-  '--theme-shadow-raised': shadowValue(props.theme.tokens.shadow.raised),
 }))
 const options = [
   { label: '教研组', value: 'research' },
@@ -32,34 +30,31 @@ const rows = [
   { name: '组件资产包', status: '已发布' },
 ]
 
-function shadowValue(value: ThemePayloadV2['tokens']['shadow']['card']): string {
-  return value === 'none' ? 'none' : value === 'medium' ? 'var(--app-shadow-medium)' : 'var(--el-box-shadow-light)'
-}
 </script>
 
 <template>
   <section class="theme-token-fixture" :class="`theme-token-fixture--${section}`" :style="previewStyle">
     <div v-if="section === 'colors'" class="theme-token-fixture__grid">
-      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">确认</AppButton><AppButton type="danger">删除</AppButton></article>
+      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">确认</AppButton><span class="theme-token-fixture__success-action"><AppButton type="primary">成功</AppButton></span><AppButton type="danger">删除</AppButton></article>
       <article aria-label="AppInput"><h3>AppInput</h3><AppInput focused model-value="主题草稿" placeholder="请输入名称" /></article>
-      <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect open model-value="research" :options="options" /></article>
+      <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect open model-value="research" :options="options" /><span class="theme-token-fixture__warning-select"><AppSelect model-value="course" :options="options" /></span></article>
       <article aria-label="AppTable"><h3>AppTable</h3><AppTable :columns="columns" :hover-row-index="0" :rows="rows" /></article>
       <article aria-label="AppDialog"><h3>AppDialog</h3><AppDialog preview visible title="发布主题"><span>当前 Token 将应用到未覆写的组件。</span></AppDialog></article>
     </div>
 
     <div v-else-if="section === 'spacing'" class="theme-token-fixture__spacing">
-      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">保存草稿</AppButton><AppButton>取消</AppButton></article>
+      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">保存草稿</AppButton><span class="theme-token-fixture__compact-action"><AppButton loading type="primary">紧凑操作</AppButton></span><AppButton>取消</AppButton></article>
       <article aria-label="AppInput"><h3>AppInput</h3><AppInput model-value="间距 Token" /></article>
       <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect model-value="course" :options="options" /></article>
       <article aria-label="AppTable"><h3>AppTable</h3><AppTable :columns="columns" :rows="rows" /></article>
     </div>
 
     <div v-else-if="section === 'shape'" class="theme-token-fixture__grid">
-      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">提交</AppButton></article>
+      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">提交</AppButton><span class="theme-token-fixture__small-radius"><AppButton>小圆角</AppButton></span></article>
       <article aria-label="AppInput"><h3>AppInput</h3><AppInput focused model-value="圆角与阴影" /></article>
       <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect model-value="research" :options="options" /></article>
       <article aria-label="AppTable"><h3>AppTable</h3><AppTable :columns="columns" :rows="rows" /></article>
-      <article aria-label="AppDialog"><h3>AppDialog</h3><AppDialog preview visible title="确认发布">对话框保持本地预览，不阻塞编辑。</AppDialog></article>
+      <article aria-label="AppDialog"><h3>AppDialog</h3><span class="theme-token-fixture__large-radius"><AppDialog preview visible title="确认发布">对话框保持本地预览，不阻塞编辑。</AppDialog></span></article>
     </div>
 
     <div v-else class="theme-token-fixture__button-states">
@@ -79,5 +74,10 @@ function shadowValue(value: ThemePayloadV2['tokens']['shadow']['card']): string 
 .theme-token-fixture__spacing article > :not(h3), .theme-token-fixture__button-states article { align-items: center; display: flex; flex-wrap: wrap; gap: var(--theme-spacing-md, var(--space-3)); }
 .theme-token-fixture h3 { color: var(--theme-color-text-regular, var(--el-text-color-regular)); font-size: 12px; margin: 0; }
 .theme-token-fixture__impact { color: var(--theme-color-text-secondary, var(--el-text-color-regular)); font-size: 12px; }
+.theme-token-fixture__success-action { --sd-button-primary-color: var(--theme-color-success); }
+.theme-token-fixture__warning-select { --sd-select-border-color: var(--theme-color-warning); display: block; }
+.theme-token-fixture__compact-action { --sd-button-icon-gap: var(--theme-spacing-xs); }
+.theme-token-fixture__small-radius { --sd-button-radius: var(--theme-radius-sm); }
+.theme-token-fixture__large-radius { --sd-dialog-radius: var(--theme-radius-lg); display: block; }
 @media (max-width: 760px) { .theme-token-fixture__grid { grid-template-columns: 1fr; } .theme-token-fixture__grid article:last-child { grid-column: auto; } }
 </style>

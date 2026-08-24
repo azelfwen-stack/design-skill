@@ -43,3 +43,19 @@ The browser control API permits read-only computed-style evaluation, so it canno
 
 - The full test run reports a pre-existing Vite WebSocket port `24678` collision while concurrent test servers are active; test results remain green.
 - The production build reports two third-party `@vueuse/core` `/* #__PURE__ */` annotation notices; build completes successfully.
+
+## Review follow-up
+
+The independent review identified four gaps. This follow-up used new failing tests before each correction:
+
+- Runtime Theme Schema impacts now use actual wrapper names rather than category placeholders; the API-driven colors union is `AppButton`, `AppInput`, `AppSelect`, `AppDialog`, `AppTable`, and the fixture footer reports that supplied count/names.
+- `success`, `warning`, `spacing.xs`, `radius.sm`, and `radius.lg` now map into compact real wrapper examples through the existing component-override variables, so each advertised Token has an observable consumer.
+- AppButton keeps its legacy `theme` input but converts it into `--theme-*` variables rather than inline physical styles. An SSR regression test proves it no longer emits standalone inline height or radius declarations that could outrank `--sd-*`.
+- `toThemeCssVariables()` converts shadow enums into valid CSS shadow values. Both ThemeTokenFixture and the retained Button state/list preview now inherit valid `--theme-shadow-*` values.
+
+Review-fix verification:
+
+- RED: 4 expected failures across fixture impacts/consumers, legacy Button precedence, and valid shadow conversion.
+- Focused GREEN: 4 files, 82 tests passed.
+- Full regression: 16 files, 130 tests passed.
+- `npm run typecheck` and `npm run build` passed; build used the known Vite sandbox exception and retained only the existing third-party annotation notices.

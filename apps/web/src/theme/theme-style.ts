@@ -21,10 +21,14 @@ export function toThemeCssVariables(theme: ThemePayloadV2): Record<`--theme-${st
     '--theme-radius-sm': `${theme.tokens.radius.sm}px`,
     '--theme-radius-md': `${theme.tokens.radius.md}px`,
     '--theme-radius-lg': `${theme.tokens.radius.lg}px`,
-    '--theme-shadow-card': theme.tokens.shadow.card,
-    '--theme-shadow-raised': theme.tokens.shadow.raised,
+    '--theme-shadow-card': shadowValue(theme.tokens.shadow.card),
+    '--theme-shadow-raised': shadowValue(theme.tokens.shadow.raised),
     '--theme-component-app-button-height': `${theme.components.AppButton.height}px`,
     '--theme-component-app-button-horizontal-padding': `${theme.components.AppButton.horizontalPadding}px`,
     '--theme-component-app-button-icon-gap': `${theme.components.AppButton.iconGap}px`,
   }
+}
+
+function shadowValue(value: ThemePayloadV2['tokens']['shadow']['card']): string {
+  return value === 'none' ? 'none' : value === 'medium' ? 'var(--app-shadow-medium)' : 'var(--el-box-shadow-light)'
 }

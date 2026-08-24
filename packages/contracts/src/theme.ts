@@ -5,6 +5,29 @@ const colorTokenKeys = [
 const spacingTokenKeys = ['xs', 'sm', 'md', 'lg', 'xl'] as const
 const radiusTokenKeys = ['sm', 'md', 'lg'] as const
 const shadowTokenKeys = ['card', 'raised'] as const
+const allThemeConsumers = ['AppButton', 'AppInput', 'AppSelect', 'AppTable', 'AppDialog']
+const colorTokenImpacts = {
+  backgroundPage: ['AppSelect', 'AppTable'],
+  backgroundSurface: allThemeConsumers,
+  borderDefault: allThemeConsumers,
+  brandPrimary: ['AppButton', 'AppInput', 'AppSelect', 'AppDialog'],
+  danger: ['AppButton', 'AppInput', 'AppSelect', 'AppDialog'],
+  info: ['AppButton'],
+  success: ['AppButton'],
+  textPrimary: ['AppInput', 'AppSelect', 'AppTable', 'AppDialog'],
+  textRegular: ['AppSelect', 'AppTable', 'AppDialog'],
+  textSecondary: ['AppInput', 'AppTable'],
+  warning: ['AppSelect'],
+} satisfies Record<typeof colorTokenKeys[number], string[]>
+const spacingTokenImpacts = {
+  lg: ['AppDialog'], md: ['AppInput', 'AppSelect', 'AppTable', 'AppDialog'], sm: ['AppButton'], xl: ['AppSelect', 'AppTable'], xs: ['AppButton'],
+} satisfies Record<typeof spacingTokenKeys[number], string[]>
+const radiusTokenImpacts = {
+  lg: ['AppDialog'], md: allThemeConsumers, sm: ['AppButton'],
+} satisfies Record<typeof radiusTokenKeys[number], string[]>
+const shadowTokenImpacts = {
+  card: ['AppButton', 'AppTable'], raised: ['AppInput', 'AppSelect', 'AppDialog'],
+} satisfies Record<typeof shadowTokenKeys[number], string[]>
 
 export type ThemePayloadV2 = {
   schemaVersion: 2
@@ -47,17 +70,17 @@ export const themeDefaults: ThemePayloadV2 = {
 export const themeSchema: ThemeSchema = {
   colors: {
     label: '颜色',
-    fields: colorTokenKeys.map((key) => ({ path: `tokens.color.${key}`, label: key, type: 'color', constraints: '#RRGGBB', impacts: ['全局颜色变量'] })),
+    fields: colorTokenKeys.map((key) => ({ path: `tokens.color.${key}`, label: key, type: 'color', constraints: '#RRGGBB', impacts: colorTokenImpacts[key] })),
   },
   spacing: {
     label: '间距',
-    fields: spacingTokenKeys.map((key) => ({ path: `tokens.spacing.${key}`, label: key, type: 'number', constraints: '非负整数', impacts: ['布局间距'] })),
+    fields: spacingTokenKeys.map((key) => ({ path: `tokens.spacing.${key}`, label: key, type: 'number', constraints: '非负整数', impacts: spacingTokenImpacts[key] })),
   },
   shape: {
     label: '形状与阴影',
     fields: [
-      ...radiusTokenKeys.map((key) => ({ path: `tokens.radius.${key}`, label: `圆角 ${key}`, type: 'number' as const, constraints: '0–24 的整数；sm ≤ md ≤ lg', impacts: ['组件圆角'] })),
-      ...shadowTokenKeys.map((key) => ({ path: `tokens.shadow.${key}`, label: `阴影 ${key}`, type: 'select' as const, constraints: 'none | light | medium', impacts: ['卡片与浮层阴影'] })),
+      ...radiusTokenKeys.map((key) => ({ path: `tokens.radius.${key}`, label: `圆角 ${key}`, type: 'number' as const, constraints: '0–24 的整数；sm ≤ md ≤ lg', impacts: radiusTokenImpacts[key] })),
+      ...shadowTokenKeys.map((key) => ({ path: `tokens.shadow.${key}`, label: `阴影 ${key}`, type: 'select' as const, constraints: 'none | light | medium', impacts: shadowTokenImpacts[key] })),
     ],
   },
   componentDefaults: {

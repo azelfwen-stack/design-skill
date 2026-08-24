@@ -32,19 +32,13 @@ const buttonStyle = computed(() => {
     : props.theme.shadow === 'medium'
       ? 'var(--app-shadow-medium)'
       : 'var(--el-box-shadow-light)'
-  const background = props.type === 'danger' ? 'var(--el-color-danger)' : props.theme.colorPrimary
-
   return {
-    '--el-button-bg-color': props.type === 'default' ? 'var(--app-surface)' : background,
-    '--el-button-border-color': props.type === 'default' ? 'var(--el-border-color)' : background,
-    '--el-button-hover-bg-color': props.type === 'default' ? 'var(--app-selected-bg)' : background,
-    '--el-button-hover-border-color': props.type === 'default' ? 'var(--el-color-primary)' : background,
-    '--el-button-text-color': props.type === 'default' ? 'var(--el-text-color-primary)' : 'var(--app-surface)',
-    borderRadius: `${props.theme.radius}px`,
-    boxShadow: shadow,
-    gap: `${props.theme.iconGap}px`,
-    height: `${props.theme.buttonHeight}px`,
-    paddingInline: `${props.theme.horizontalPadding}px`,
+    '--theme-color-brand-primary': props.theme.colorPrimary,
+    '--theme-component-app-button-height': `${props.theme.buttonHeight}px`,
+    '--theme-component-app-button-horizontal-padding': `${props.theme.horizontalPadding}px`,
+    '--theme-component-app-button-icon-gap': `${props.theme.iconGap}px`,
+    '--theme-radius-md': `${props.theme.radius}px`,
+    '--theme-shadow-card': shadow,
   }
 })
 </script>

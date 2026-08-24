@@ -78,7 +78,7 @@ describe('Theme editor v2', () => {
       '--theme-color-brand-primary': '#409EFF',
       '--theme-spacing-sm': '8px',
       '--theme-radius-md': '8px',
-      '--theme-shadow-card': 'light',
+      '--theme-shadow-card': 'var(--el-box-shadow-light)',
       '--theme-component-app-button-height': '32px',
     })
     expect(Object.keys(variables)).toEqual(expect.arrayContaining([

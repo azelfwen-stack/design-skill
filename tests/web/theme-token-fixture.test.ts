@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { resolve } from 'node:path'
 import { createServer, type ViteDevServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { themeDefaults, type ThemePayloadV2, type ThemeSectionId } from '../../packages/contracts/src/theme.js'
+import { themeDefaults, themeSchema, type ThemePayloadV2, type ThemeSectionId } from '../../packages/contracts/src/theme.js'
+import { readFile } from 'node:fs/promises'
 
 let server: ViteDevServer
 
@@ -31,6 +32,24 @@ describe('theme token fixture', () => {
       expect(html).toContain(wrapper)
     }
     expect(html).toContain('影响 5 个组件')
+  })
+
+  it('uses the real runtime Schema component names in the colors impact footer', async () => {
+    const impacts = [...new Set(themeSchema.colors.fields.flatMap((field) => field.impacts))]
+    const html = await renderFixture('colors', impacts)
+
+    expect(impacts).toEqual(['AppButton', 'AppInput', 'AppSelect', 'AppDialog', 'AppTable'])
+    expect(html).toContain('影响 5 个组件 · AppButton、AppInput、AppSelect、AppDialog、AppTable')
+  })
+
+  it('maps every advertised success, warning, xs and small/large radius Token into a real wrapper preview', async () => {
+    const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
+
+    expect(source).toContain('--sd-button-primary-color: var(--theme-color-success)')
+    expect(source).toContain('--sd-select-border-color: var(--theme-color-warning)')
+    expect(source).toContain('--sd-button-icon-gap: var(--theme-spacing-xs)')
+    expect(source).toContain('--sd-button-radius: var(--theme-radius-sm)')
+    expect(source).toContain('--sd-dialog-radius: var(--theme-radius-lg)')
   })
 
   it.each([
