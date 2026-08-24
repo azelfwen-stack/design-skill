@@ -1,5 +1,6 @@
 import type { AssetType, PublishedAssetVersion } from '../../../../packages/contracts/src/asset.js'
 import { COMPONENT_DEFINITIONS } from '../../../../packages/contracts/src/components.js'
+import { themeDefaults } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from './schema.js'
 
 type BaselineAsset = {
@@ -26,11 +27,7 @@ const baselineAssets: BaselineAsset[] = [
     key: 'education-light',
     type: 'theme',
     name: '教育管理浅色主题',
-    payload: {
-      buttonHeight: 32,
-      colorPrimary: '#409EFF',
-      radius: 8,
-    },
+    payload: themeDefaults,
   },
   {
     key: 'education-icons',

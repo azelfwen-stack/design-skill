@@ -29,9 +29,12 @@ describe('baseline asset seed', () => {
     expect(countPublishedVersions(db, 'education-light')).toBe(1)
     expect(getPublishedAssetVersion(db, 'education-light', '0.1.0')).toMatchObject({
       payload: {
-        buttonHeight: 32,
-        colorPrimary: '#409EFF',
-        radius: 8,
+        schemaVersion: 2,
+        tokens: {
+          color: { brandPrimary: '#409EFF' },
+          radius: { md: 8 },
+        },
+        components: { AppButton: { height: 32, horizontalPadding: 16, iconGap: 8 } },
       },
       status: 'published',
     })
