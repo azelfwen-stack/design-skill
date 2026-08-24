@@ -199,22 +199,54 @@ describe('asset drafts API', () => {
     expect(legacy.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
   })
 
-  it('normalizes missing request bodies to validation errors', async () => {
+  it('returns the Theme validation contract for missing, null, array, and malformed payloads', async () => {
     const server = createTestServer()
     const createResponse = await server.inject({
       method: 'POST',
       url: '/api/v1/assets/asset:education-light/drafts',
     })
     const draftId = await createDraft(server)
-    const saveResponse = await server.inject({
+    const missingPayload = await server.inject({
       method: 'PATCH',
       url: `/api/v1/drafts/${draftId}`,
+    })
+    const nullPayload = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: null, revision: 1 },
+    })
+    const arrayPayload = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: [], revision: 1 },
+    })
+    const malformedPayload = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: 'not-an-object', revision: 1 },
     })
 
     expect(createResponse.statusCode).toBe(422)
     expect(createResponse.json()).toMatchObject({ code: 'BASE_VERSION_REQUIRED' })
-    expect(saveResponse.statusCode).toBe(422)
-    expect(saveResponse.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
+    for (const response of [missingPayload, nullPayload, arrayPayload, malformedPayload]) {
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
+    }
+  })
+
+  it('keeps component draft request-shape failures at the existing generic 422 status', async () => {
+    const server = createTestServer()
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/assets/asset:@org%2Fui-vue/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    const { draftId } = created.json() as { draftId: string }
+
+    const response = await server.inject({ method: 'PATCH', url: `/api/v1/drafts/${draftId}` })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ code: 'DRAFT_PAYLOAD_INVALID' })
   })
 
   async function createDraft(server: ReturnType<typeof createServer>): Promise<string> {

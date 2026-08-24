@@ -31,16 +31,17 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
   server.patch('/api/v1/drafts/:draftId', (request, reply) => {
     const { draftId } = request.params as { draftId: string }
     const body = (request.body ?? {}) as { payload?: Record<string, unknown>; revision?: number }
+    const draft = findDraft(db, draftId)
+
+    if (!draft) {
+      return reply.code(404).send({ code: 'DRAFT_NOT_FOUND', message: 'Draft not found.' })
+    }
 
     if (!Number.isInteger(body.revision) || !body.payload || Array.isArray(body.payload)) {
-      return reply.code(422).send({
+      return reply.code(isEducationLightTheme(draft) ? 400 : 422).send({
         code: 'DRAFT_PAYLOAD_INVALID',
         message: 'A draft payload and integer revision are required.',
       })
-    }
-    const draft = findDraft(db, draftId)
-    if (!draft) {
-      return reply.code(404).send({ code: 'DRAFT_NOT_FOUND', message: 'Draft not found.' })
     }
     const validation = validateDraftPayload(draft, body.payload)
     if (validation.componentOverrideErrors) {
