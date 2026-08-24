@@ -23,3 +23,10 @@
 
 - No draft edit, delete, cleanup, or conflict-semantic changes.
 - Profile asset choices remain explicit published version IDs; no `latest` Profile selector was introduced.
+
+## P1 follow-up — browser Back/manual Profile hash changes
+
+- Root cause: `App.vue` reuses `ProfilesPage` while switching between `#/profiles/new` and `#/profiles`; the page watcher previously opened the drawer only for `openCreate: true` and did not close an existing drawer for `false`.
+- RED: the new `profileCreateDrawerOpen(true, true) → profileCreateDrawerOpen(false, true)` route-state test failed because the route-to-drawer synchronizer did not exist.
+- Fix: the watcher now synchronizes drawer state in both directions through the same route-state helper, retaining the existing “wait until assets load before opening” condition.
+- GREEN: `tests/web/routes.test.ts` passed (2 tests). Full verification after the fix: `npm test` passed (11 files, 94 tests) and `npm run typecheck` passed.

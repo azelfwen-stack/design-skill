@@ -16,3 +16,7 @@ export function resolveRoute(hash: string): AppRoute {
 
   return { kind: 'assets' }
 }
+
+export function profileCreateDrawerOpen(openCreate: boolean, assetsLoaded: boolean): boolean {
+  return openCreate && assetsLoaded
+}

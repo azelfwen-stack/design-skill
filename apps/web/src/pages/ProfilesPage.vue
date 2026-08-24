@@ -15,6 +15,7 @@ import AppSelect from '../ui/AppSelect.vue'
 import AppTable from '../ui/AppTable.vue'
 import SdSideLayout from '../ui/SdSideLayout.vue'
 import SdTreeItem from '../ui/SdTreeItem.vue'
+import { profileCreateDrawerOpen } from '../routes.js'
 
 const props = defineProps<{ openCreate: boolean }>()
 
@@ -50,7 +51,7 @@ const canCreate = computed(() => Boolean(
 ))
 
 onMounted(() => void load())
-watch(() => props.openCreate, () => openDrawerForRoute())
+watch(() => props.openCreate, () => syncDrawerToRoute())
 
 async function load() {
   errorMessage.value = ''
@@ -60,7 +61,7 @@ async function load() {
     assets.value = assetItems
     setDefaults()
     areAssetsLoaded.value = true
-    openDrawerForRoute()
+    syncDrawerToRoute()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '档案列表暂不可用。'
   }
@@ -79,8 +80,12 @@ function setDefaults() {
   form.value.patternVersionId ||= patternOptions.value[0]?.value ?? ''
 }
 
-function openDrawerForRoute() {
-  if (props.openCreate && areAssetsLoaded.value) openDrawer()
+function syncDrawerToRoute() {
+  if (profileCreateDrawerOpen(props.openCreate, areAssetsLoaded.value)) {
+    openDrawer()
+    return
+  }
+  isDrawerOpen.value = false
 }
 
 function openDrawer() {
