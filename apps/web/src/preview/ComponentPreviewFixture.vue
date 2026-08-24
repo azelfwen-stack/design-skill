@@ -35,6 +35,7 @@ const columns = [
 const rows = [
   { name: '教育管理组件包', status: '已发布' },
   { name: '课堂互动组件包', status: '草稿' },
+  { name: '课程资源组件包', status: '待发布' },
 ]
 </script>
 
@@ -66,7 +67,7 @@ const rows = [
     <AppForm v-else-if="definition.id === 'AppForm'" :fields="formFields" />
 
     <div v-else-if="definition.id === 'AppTable'" class="component-preview-fixture__stack">
-      <AppTable :columns="columns" :rows="rows" :hover-row-index="1" />
+      <AppTable :columns="columns" :rows="rows" :hover-row-index="0" />
       <AppTable empty :columns="columns" :rows="[]" />
     </div>
 

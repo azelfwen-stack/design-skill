@@ -1,6 +1,6 @@
 import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
-import { ID_INJECTION_KEY } from 'element-plus'
+import { ID_INJECTION_KEY, ZINDEX_INJECTION_KEY } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
@@ -9,6 +9,7 @@ import { createServer, type ViteDevServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { cancelAssetReturn, discardAndLeave, requestAssetReturn, saveAndLeave } from '../../apps/web/src/editor-leave.js'
 import { COMPONENT_DEFINITIONS } from '../../packages/contracts/src/components.js'
+import type { ComponentDefinition, ComponentEditor, ComponentField, EditableComponentId } from '../../packages/contracts/src/components.js'
 
 let server: ViteDevServer
 
@@ -32,6 +33,46 @@ beforeEach(() => {
 })
 
 describe('component fidelity', () => {
+  it.each(editableComponentDefinitions)('renders every $id schema override and the wrapper consumes each scoped variable', async (definition) => {
+    const html = await renderPreview(definition, Object.fromEntries(
+      definition.editor.schema.map((field) => [field.key, alternateValue(field)]),
+    ))
+    const wrapperSource = await readFile(resolve(wrapperFor(definition.id)), 'utf8')
+
+    for (const field of definition.editor.schema) {
+      const variable = previewVariable(definition.id, field.key)
+      expect(html).toContain(`${variable}:`)
+      expect(wrapperSource).toContain(`var(${variable},`)
+    }
+  })
+
+  it('renders every non-default Button override and resolves disabled colors without a custom-property cycle', async () => {
+    const definition = editableComponentDefinitions.find((candidate) => candidate.id === 'AppButton')!
+    const html = await renderPreview(definition, Object.fromEntries(
+      definition.editor.schema.map((field) => [field.key, alternateValue(field)]),
+    ))
+    const source = await readFile(resolve('apps/web/src/ui/AppButton.vue'), 'utf8')
+
+    expect(html).toContain('--sd-button-disabled-color:#123456')
+    expect(html).toContain('is-disabled')
+    expect(source).toContain('--el-button-disabled-bg-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5))')
+    expect(source).toContain('--el-button-disabled-border-color: var(--sd-button-disabled-color, var(--el-color-primary-light-5))')
+  })
+
+  it('renders a striped Table row separately from the hovered row', async () => {
+    const definition = editableComponentDefinitions.find((candidate) => candidate.id === 'AppTable')!
+    const html = await renderPreview(definition, { hoverBackground: '#123456', stripeBackground: '#654321' })
+    const source = await readFile(resolve('apps/web/src/ui/AppTable.vue'), 'utf8')
+
+    const firstTableRows = html.match(/<tbody[^>]*>[\s\S]*?<\/tbody>/g)?.[0].match(/<tr[^>]*>/g)
+
+    expect(html.match(/<tbody[^>]*>/g)).toHaveLength(2)
+    expect(firstTableRows).toHaveLength(3)
+    expect(firstTableRows?.[0]).toContain('app-table__row--hover')
+    expect(source).toContain('tbody tr:nth-child(even) { background: var(--sd-table-stripe-background, transparent); }')
+    expect(source).toContain('.app-table__row--hover { background: var(--sd-table-hover-background, var(--app-selected-bg)) !important; }')
+  })
+
   it('delegates Select rendering to Element Plus without a bespoke dropdown', async () => {
     const source = await readFile(resolve('apps/web/src/ui/AppSelect.vue'), 'utf8')
 
@@ -135,3 +176,33 @@ describe('component fidelity', () => {
     expect(navigate).toHaveBeenCalledTimes(2)
   })
 })
+
+const editableComponentDefinitions = COMPONENT_DEFINITIONS.filter(
+  (definition): definition is ComponentDefinition & { editor: ComponentEditor; id: EditableComponentId } => definition.editor !== null,
+)
+
+function alternateValue(field: ComponentField): number | string {
+  if (field.type === 'number') return field.defaultValue === field.minimum ? field.maximum! : field.minimum!
+  if (field.type === 'color') return '#123456'
+  return field.options!.find((option) => option !== field.defaultValue)!
+}
+
+function previewVariable(componentId: EditableComponentId, field: string): string {
+  return `--sd-${toKebab(componentId.slice(3))}-${toKebab(field)}`
+}
+
+function toKebab(value: string): string {
+  return value.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+}
+
+function wrapperFor(componentId: EditableComponentId): string {
+  return `apps/web/src/ui/${componentId}.vue`
+}
+
+async function renderPreview(definition: ComponentDefinition, overrides: Record<string, number | string>): Promise<string> {
+  const { default: ComponentPreviewFixture } = await server.ssrLoadModule('/apps/web/src/preview/ComponentPreviewFixture.vue')
+  const app = createSSRApp(ComponentPreviewFixture, { definition, overrides })
+  app.provide(ID_INJECTION_KEY, { current: 0, prefix: 1024 })
+  app.provide(ZINDEX_INJECTION_KEY, { current: 0 })
+  return renderToString(app)
+}
