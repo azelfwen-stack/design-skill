@@ -27,7 +27,9 @@ describe('component preview fixtures', () => {
   })
 
   it('converts schema-approved input overrides to scoped preview variables', () => {
-    expect(buildPreviewStyle('AppInput', {
+    const definition = COMPONENT_DEFINITIONS.find((candidate) => candidate.id === 'AppInput')!
+
+    expect(buildPreviewStyle(definition, {
       arbitraryCss: 'display: none',
       borderColor: '#123456',
       height: 40,
@@ -38,7 +40,8 @@ describe('component preview fixtures', () => {
   })
 
   it('omits out-of-range values instead of producing arbitrary preview styles', () => {
-    const style = buildPreviewStyle('AppTable', {
+    const definition = COMPONENT_DEFINITIONS.find((candidate) => candidate.id === 'AppTable')!
+    const style = buildPreviewStyle(definition, {
       headerBackground: '#123456',
       rowHeight: 80,
     })
@@ -48,7 +51,7 @@ describe('component preview fixtures', () => {
   })
 
   it.each(editableDefinitions.map((definition) => ({ definition, name: definition.id })))('uses every shared schema default for an empty $name preview', ({ definition }) => {
-    expect(buildPreviewStyle(definition.id, {})).toEqual(Object.fromEntries(
+    expect(buildPreviewStyle(definition, {})).toEqual(Object.fromEntries(
       definition.editor.schema.map((field) => [
         previewVariable(definition.id, field.key),
         previewValue(definition.id, field, field.defaultValue),
@@ -66,13 +69,26 @@ describe('component preview fixtures', () => {
     omittedField,
     overrideField,
   }) => {
-    const style = buildPreviewStyle(definition.id, {
+    const style = buildPreviewStyle(definition, {
       [overrideField.key]: alternateValue(overrideField),
     })
 
     expect(style[previewVariable(definition.id, omittedField.key)]).toBe(
       previewValue(definition.id, omittedField, omittedField.defaultValue),
     )
+  })
+
+  it('uses runtime schema defaults and fields instead of compiled component metadata', () => {
+    const runtimeDefinition = {
+      ...COMPONENT_DEFINITIONS.find((definition) => definition.id === 'AppInput')!,
+      editor: {
+        fixtureId: 'RuntimeInputFixture',
+        schema: [{ defaultValue: 47, key: 'height', label: '运行时高度', maximum: 48, minimum: 32, type: 'number' as const }],
+        schemaId: 'runtime-input',
+      },
+    }
+
+    expect(buildPreviewStyle(runtimeDefinition, {})).toEqual({ '--sd-input-height': '47px' })
   })
 })
 

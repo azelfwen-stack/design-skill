@@ -1,9 +1,7 @@
 import {
-  getComponentSchema,
-  validateComponentPackagePayload,
+  type ComponentDefinition,
   type ComponentField,
   type ComponentId,
-  type EditableComponentId,
 } from '../../../../packages/contracts/src/components.js'
 
 export const COMPONENT_FIXTURE_IDS: Record<ComponentId, string> = {
@@ -21,29 +19,31 @@ export const COMPONENT_FIXTURE_IDS: Record<ComponentId, string> = {
 export type ComponentPreviewOverrides = Record<string, unknown>
 export type PreviewStyle = Record<`--sd-${string}`, string>
 
-export function buildPreviewStyle(componentId: ComponentId, overrides: ComponentPreviewOverrides): PreviewStyle {
-  const definition = getComponentSchema(componentId)
+export function buildPreviewStyle(definition: ComponentDefinition, overrides: ComponentPreviewOverrides): PreviewStyle {
   if (!definition?.editor) return {}
 
   const style: PreviewStyle = {}
   for (const field of definition.editor.schema) {
     const configuredValue = overrides[field.key]
     const value = configuredValue === undefined ? field.defaultValue : configuredValue
-    if (!isSchemaApprovedOverride(componentId as EditableComponentId, field, value)) continue
-    style[previewVariable(componentId, field.key)] = previewValue(componentId, field, value)
+    if (!isSchemaApprovedOverride(field, value)) continue
+    style[previewVariable(definition.id, field.key)] = previewValue(definition.id, field, value)
   }
   return style
 }
 
 function isSchemaApprovedOverride(
-  componentId: EditableComponentId,
   field: ComponentField,
   value: unknown,
 ): boolean {
-  if (value === undefined) return false
-  return validateComponentPackagePayload({
-    componentOverrides: { [componentId]: { [field.key]: value } },
-  }).length === 0
+  if (field.type === 'number') {
+    return typeof value === 'number'
+      && Number.isInteger(value)
+      && value >= field.minimum!
+      && value <= field.maximum!
+  }
+  if (field.type === 'color') return typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value)
+  return typeof value === 'string' && field.options?.includes(value) === true
 }
 
 function previewVariable(componentId: ComponentId, field: string): `--sd-${string}` {

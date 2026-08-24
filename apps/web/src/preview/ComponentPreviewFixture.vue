@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ComponentId } from '../../../../packages/contracts/src/components.js'
+import type { ComponentDefinition } from '../../../../packages/contracts/src/components.js'
 import { buildPreviewStyle, type ComponentPreviewOverrides } from './component-fixtures.js'
 import AppAlert from '../ui/AppAlert.vue'
 import AppButton from '../ui/AppButton.vue'
@@ -13,11 +13,11 @@ import AppTable from '../ui/AppTable.vue'
 import AppTag from '../ui/AppTag.vue'
 
 const props = defineProps<{
-  componentId: ComponentId
+  definition: ComponentDefinition
   overrides: ComponentPreviewOverrides
 }>()
 
-const previewStyle = computed(() => buildPreviewStyle(props.componentId, props.overrides))
+const previewStyle = computed(() => buildPreviewStyle(props.definition, props.overrides))
 const options = [
   { label: '教研组', value: 'research' },
   { label: '课程组', value: 'course' },
@@ -39,8 +39,8 @@ const rows = [
 </script>
 
 <template>
-  <section class="component-preview-fixture" :style="previewStyle" :aria-label="`${componentId} 预览`">
-    <div v-if="componentId === 'AppButton'" class="component-preview-fixture__rows">
+  <section class="component-preview-fixture" :style="previewStyle" :aria-label="`${definition.id} 预览`">
+    <div v-if="definition.id === 'AppButton'" class="component-preview-fixture__rows">
       <AppButton type="primary">确认</AppButton>
       <AppButton>取消</AppButton>
       <AppButton type="danger">删除</AppButton>
@@ -49,28 +49,28 @@ const rows = [
       <AppButton type="primary" aria-label="新建">＋</AppButton>
     </div>
 
-    <div v-else-if="componentId === 'AppInput'" class="component-preview-fixture__stack">
+    <div v-else-if="definition.id === 'AppInput'" class="component-preview-fixture__stack">
       <AppInput model-value="组件资产" placeholder="请输入组件名称" />
       <AppInput focused model-value="正在编辑" />
       <AppInput error model-value="" placeholder="名称不能为空" />
       <AppInput disabled model-value="不可编辑" />
     </div>
 
-    <div v-else-if="componentId === 'AppSelect'" class="component-preview-fixture__stack">
+    <div v-else-if="definition.id === 'AppSelect'" class="component-preview-fixture__stack">
       <AppSelect model-value="research" :options="options" open />
       <AppSelect model-value="course" :options="options" />
       <AppSelect error model-value="" :options="options" />
       <AppSelect disabled model-value="class" :options="options" />
     </div>
 
-    <AppForm v-else-if="componentId === 'AppForm'" :fields="formFields" />
+    <AppForm v-else-if="definition.id === 'AppForm'" :fields="formFields" />
 
-    <div v-else-if="componentId === 'AppTable'" class="component-preview-fixture__stack">
+    <div v-else-if="definition.id === 'AppTable'" class="component-preview-fixture__stack">
       <AppTable :columns="columns" :rows="rows" :hover-row-index="1" />
       <AppTable empty :columns="columns" :rows="[]" />
     </div>
 
-    <AppDialog v-else-if="componentId === 'AppDialog'" visible loading title="发布组件包">
+    <AppDialog v-else-if="definition.id === 'AppDialog'" visible loading title="发布组件包">
       将当前受控配置发布为不可变版本，历史版本不会被修改。
     </AppDialog>
 

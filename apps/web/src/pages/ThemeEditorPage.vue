@@ -198,8 +198,8 @@ async function publish(): Promise<void> {
             <span>实时预览</span>
           </header>
           <ComponentPreviewFixture
-            v-if="selectedPreviewId"
-            :component-id="selectedPreviewId"
+            v-if="selectedComponentDefinition"
+            :definition="selectedComponentDefinition"
             :overrides="selectedComponentOverrides"
           />
           <p v-else>正在读取组件 Schema…</p>
