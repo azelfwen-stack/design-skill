@@ -1,3 +1,5 @@
+import type { ComponentDefinition } from '../../../../packages/contracts/src/components.js'
+
 export type ThemeDraftResponse = {
   assetId: string
   assetKey: string
@@ -7,6 +9,10 @@ export type ThemeDraftResponse = {
   payload: Record<string, unknown>
   revision: number
   updatedAt: string
+}
+
+export type ComponentSchemasResponse = {
+  components: ComponentDefinition[]
 }
 
 export type AssetSummary = {
@@ -116,6 +122,10 @@ export function createDraft(assetId: string, baseVersion: string): Promise<{ dra
 
 export function getDraft(draftId: string): Promise<ThemeDraftResponse> {
   return request(`/api/v1/drafts/${encodeURIComponent(draftId)}`)
+}
+
+export function getComponentSchemas(): Promise<ComponentSchemasResponse> {
+  return request('/api/v1/component-schemas')
 }
 
 export function saveDraft(
