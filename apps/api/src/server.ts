@@ -1,4 +1,5 @@
 import Fastify from 'fastify'
+import { COMPONENT_DEFINITIONS } from '../../../packages/contracts/src/components.js'
 import { createDatabase } from './db/schema.js'
 import { seedAssets } from './db/seed.js'
 import { registerAssetRoutes } from './routes/assets.js'
@@ -10,6 +11,8 @@ export function createServer(databasePath = ':memory:') {
   const db = createDatabase(databasePath)
   seedAssets(db)
   const server = Fastify()
+
+  server.get('/api/v1/component-schemas', () => ({ components: COMPONENT_DEFINITIONS }))
 
   registerAssetRoutes(server, db)
   registerDraftRoutes(server, db)

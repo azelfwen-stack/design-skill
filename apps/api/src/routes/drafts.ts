@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { validateComponentPackagePayload } from '../../../../packages/contracts/src/components.js'
 import { validateEducationLightAppButtonPayload } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 import { publishDraft, validateDraftForPublish } from '../services/publish-service.js'
@@ -7,6 +8,7 @@ type DraftRow = {
   id: string
   asset_id: string
   asset_key: string
+  asset_type: string
   base_payload_json: string
   base_version: string
   payload_json: string
@@ -36,21 +38,36 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
         message: 'A draft payload and integer revision are required.',
       })
     }
-    const validation = validateEducationLightAppButtonPayload(body.payload)
+    const draft = findDraft(db, draftId)
+    if (!draft) {
+      return reply.code(404).send({ code: 'DRAFT_NOT_FOUND', message: 'Draft not found.' })
+    }
+    const validation = validateDraftPayload(draft, body.payload)
+    if (validation.componentOverrideErrors) {
+      return reply.code(400).send({
+        code: 'COMPONENT_OVERRIDE_INVALID',
+        message: 'Component overrides must use declared editable schema fields and ranges.',
+        details: { errors: validation.componentOverrideErrors },
+      })
+    }
     if (!validation.valid) {
       return reply.code(422).send({
         code: 'DRAFT_PAYLOAD_INVALID',
-        message: 'Draft payload contains unsupported or invalid AppButton values.',
+        message: validation.message,
         details: { fields: validation.errors },
       })
     }
+
+    const payload = draft.asset_key === '@org/ui-vue'
+      ? { ...JSON.parse(draft.payload_json) as Record<string, unknown>, ...body.payload }
+      : body.payload
 
     const saved = db.prepare(`
       UPDATE asset_drafts
       SET payload_json = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP, updated_by = ?
       WHERE id = ? AND revision = ?
     `).run(
-      JSON.stringify(body.payload),
+      JSON.stringify(payload),
       actorId(request.headers['x-actor-id']),
       draftId,
       body.revision,
@@ -89,7 +106,7 @@ export function registerDraftRoutes(server: FastifyInstance, db: AssetPlatformDa
 
 function findDraft(db: AssetPlatformDatabase, draftId: string): DraftRow | undefined {
   return db.prepare(`
-    SELECT asset_drafts.id, asset_drafts.asset_id, assets.asset_key,
+    SELECT asset_drafts.id, asset_drafts.asset_id, assets.asset_key, assets.type AS asset_type,
       asset_versions.version AS base_version, asset_versions.payload_json AS base_payload_json,
       asset_drafts.payload_json,
       asset_drafts.revision, asset_drafts.updated_at
@@ -98,6 +115,32 @@ function findDraft(db: AssetPlatformDatabase, draftId: string): DraftRow | undef
     JOIN asset_versions ON asset_versions.id = asset_drafts.base_version_id
     WHERE asset_drafts.id = ?
   `).get(draftId) as DraftRow | undefined
+}
+
+type DraftPayloadValidation = {
+  componentOverrideErrors?: string[]
+  errors: Record<string, string>
+  message: string
+  valid: boolean
+}
+
+function validateDraftPayload(draft: DraftRow, payload: Record<string, unknown>): DraftPayloadValidation {
+  if (draft.asset_key === '@org/ui-vue' && draft.asset_type === 'base_component') {
+    const errors = validateComponentPackagePayload(payload)
+    return {
+      componentOverrideErrors: errors.length > 0 ? errors : undefined,
+      errors: {},
+      message: 'Component overrides must use declared editable schema fields and ranges.',
+      valid: errors.length === 0,
+    }
+  }
+
+  const validation = validateEducationLightAppButtonPayload(payload)
+  return {
+    errors: validation.errors,
+    message: 'Draft payload contains unsupported or invalid AppButton values.',
+    valid: validation.valid,
+  }
 }
 
 function toDraftResponse(draft: DraftRow) {

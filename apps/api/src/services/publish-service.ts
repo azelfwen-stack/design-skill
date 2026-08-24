@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { validateComponentPackagePayload } from '../../../../packages/contracts/src/components.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 import { validateThemeTokens } from './token-validator.js'
 
@@ -129,6 +130,22 @@ function validateDraft(draft: DraftForPublish): DraftValidationResult {
       },
     }
   }
+  if (draft.asset_type === 'base_component' && draft.asset_key === '@org/ui-vue') {
+    const payload = parsePayload(draft.payload_json)
+    const errors = payload ? validateComponentPackagePayload({ componentOverrides: payload.componentOverrides }) : ['payload is invalid.']
+    if (errors.length > 0) {
+      return {
+        valid: false,
+        error: {
+          code: 'COMPONENT_OVERRIDE_INVALID',
+          message: 'Component overrides must use declared editable schema fields and ranges.',
+          details: { errors },
+          statusCode: 422,
+        },
+      }
+    }
+    return { valid: true }
+  }
   if (draft.asset_type !== 'theme' || draft.asset_key !== 'education-light') {
     return {
       valid: false,
@@ -153,6 +170,17 @@ function validateDraft(draft: DraftForPublish): DraftValidationResult {
     }
   }
   return { valid: true }
+}
+
+function parsePayload(value: string): Record<string, unknown> | undefined {
+  try {
+    const payload = JSON.parse(value) as unknown
+    return payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? payload as Record<string, unknown>
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function getHighestPublishedVersion(db: AssetPlatformDatabase, assetId: string): PublishedVersion | undefined {

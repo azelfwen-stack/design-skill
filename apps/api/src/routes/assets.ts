@@ -97,10 +97,10 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
     if (!asset) {
       return reply.code(404).send({ code: 'ASSET_NOT_FOUND', message: 'Asset not found.' })
     }
-    if (asset.asset_key !== 'education-light' || asset.type !== 'theme') {
+    if (!isEditableAsset(asset)) {
       return reply.code(422).send({
         code: 'ASSET_NOT_EDITABLE',
-        message: 'Only the education-light theme can be edited in phase one.',
+        message: 'Only the education-light theme and @org/ui-vue component package can be edited in phase one.',
       })
     }
     if (!body.baseVersion || body.baseVersion === 'latest') {
@@ -131,6 +131,11 @@ export function registerAssetRoutes(server: FastifyInstance, db: AssetPlatformDa
 
     return reply.code(201).send({ draftId, revision: 1 })
   })
+}
+
+function isEditableAsset(asset: { asset_key: string; type: string }): boolean {
+  return (asset.asset_key === 'education-light' && asset.type === 'theme')
+    || (asset.asset_key === '@org/ui-vue' && asset.type === 'base_component')
 }
 
 function actorId(actorHeader: string | string[] | undefined): string {

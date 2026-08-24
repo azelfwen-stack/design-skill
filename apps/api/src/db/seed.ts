@@ -1,4 +1,5 @@
 import type { AssetType, PublishedAssetVersion } from '../../../../packages/contracts/src/asset.js'
+import { COMPONENT_DEFINITIONS } from '../../../../packages/contracts/src/components.js'
 import type { AssetPlatformDatabase } from './schema.js'
 
 type BaselineAsset = {
@@ -15,11 +16,9 @@ const baselineAssets: BaselineAsset[] = [
     name: '组织 Vue 组件基线',
     payload: {
       components: [
-        { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton' },
-        { aiRules: [], id: 'AppInput' },
-        { aiRules: [], id: 'AppTable' },
-        { aiRules: [], id: 'AppQueryBar' },
+        ...COMPONENT_DEFINITIONS,
       ],
+      componentOverrides: {},
       version: '0.1.0',
     },
   },

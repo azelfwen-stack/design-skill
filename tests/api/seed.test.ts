@@ -36,9 +36,41 @@ describe('baseline asset seed', () => {
       status: 'published',
     })
     expect(countPublishedVersions(db, '@org/ui-vue')).toBe(1)
+    expect(getPublishedAssetVersion(db, '@org/ui-vue', '0.1.0')?.payload.components).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'AppButton', editor: expect.any(Object) }),
+      expect.objectContaining({ id: 'AppInput', editor: expect.any(Object) }),
+      expect.objectContaining({ id: 'AppSelect', editor: expect.any(Object) }),
+      expect.objectContaining({ id: 'AppForm', editor: expect.any(Object) }),
+      expect.objectContaining({ id: 'AppTable', editor: expect.any(Object) }),
+      expect.objectContaining({ id: 'AppDialog', editor: expect.any(Object) }),
+      expect.objectContaining({ id: 'AppTag', editor: null }),
+      expect.objectContaining({ id: 'AppAlert', editor: null }),
+      expect.objectContaining({ id: 'AppEmpty', editor: null }),
+    ]))
     expect(countPublishedVersions(db, 'education-icons')).toBe(1)
     expect(countPublishedVersions(db, 'ListPage')).toBe(1)
 
+    db.close()
+  })
+
+  it('does not rewrite a pre-existing published component snapshot during seeding', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'asset-platform-legacy-component-'))
+    temporaryDirectories.push(directory)
+    const db = createDatabase(join(directory, 'asset-platform.db'))
+    const payload = { components: ['AppButton', 'AppInput', 'AppTable', 'AppQueryBar'], version: '0.1.0' }
+
+    db.prepare(`
+      INSERT INTO assets (id, type, asset_key, name)
+      VALUES ('asset:@org/ui-vue', 'base_component', '@org/ui-vue', '组织 Vue 组件基线')
+    `).run()
+    db.prepare(`
+      INSERT INTO asset_versions (id, asset_id, version, status, payload_json, base_version_id, created_by)
+      VALUES ('asset-version:@org/ui-vue:0.1.0', 'asset:@org/ui-vue', '0.1.0', 'published', ?, NULL, 'system')
+    `).run(JSON.stringify(payload))
+
+    seedAssets(db)
+
+    expect(getPublishedAssetVersion(db, '@org/ui-vue', '0.1.0')?.payload).toEqual(payload)
     db.close()
   })
 

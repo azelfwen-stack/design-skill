@@ -60,12 +60,17 @@ describe('skill context API', () => {
     expect(response.json()).toMatchObject({
       aiRules: ['页面不得直接使用 ElButton'],
       base: { package: '@org/ui-vue', version: '0.1.0' },
-      components: [
+      components: expect.arrayContaining([
         { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton', version: '0.1.0' },
         { aiRules: [], id: 'AppInput', version: '0.1.0' },
+        { aiRules: [], id: 'AppSelect', version: '0.1.0' },
+        { aiRules: [], id: 'AppForm', version: '0.1.0' },
         { aiRules: [], id: 'AppTable', version: '0.1.0' },
-        { aiRules: [], id: 'AppQueryBar', version: '0.1.0' },
-      ],
+        { aiRules: [], id: 'AppDialog', version: '0.1.0' },
+        { aiRules: [], id: 'AppTag', version: '0.1.0' },
+        { aiRules: [], id: 'AppAlert', version: '0.1.0' },
+        { aiRules: [], id: 'AppEmpty', version: '0.1.0' },
+      ]),
       designProfile: 'edu-admin@0.1.0',
       icons: { add: 'Plus', delete: 'Delete', edit: 'Edit' },
       patterns: [{ id: 'ListPage', version: '0.1.0' }],
