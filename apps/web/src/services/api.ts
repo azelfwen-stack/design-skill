@@ -59,6 +59,23 @@ export type ProfileVersionResponse = {
   version: string
 }
 
+export type SkillContextResponse = {
+  aiRules: unknown[]
+  base: { assetKey: string; version: string }
+  components: unknown[]
+  designProfile: string
+  icons: Record<string, unknown>
+  patterns: Array<{ assetKey: string; payload: Record<string, unknown>; version: string }>
+  theme: { assetKey: string; tokens: Record<string, unknown>; version: string }
+}
+
+export type ProfileLockfile = {
+  assets: Array<{ assetKey: string; assetVersionId: string; contentHash: string; version: string }>
+  contentHash: string
+  designProfile: string
+  schemaVersion: 1
+}
+
 export type ProfileAssetSelection = {
   baseComponentVersionId: string
   iconMapVersionId: string
@@ -151,6 +168,17 @@ export function publishProfile(profileId: string, version: string): Promise<Prof
 
 export function getProfileVersion(profileKey: string, version: string): Promise<ProfileVersionResponse> {
   return request(`/api/v1/profiles/${encodeURIComponent(profileKey)}/versions/${encodeURIComponent(version)}`)
+}
+
+export function getSkillContext(designProfile: string): Promise<SkillContextResponse> {
+  return request(`/api/v1/skill-context?designProfile=${encodeURIComponent(designProfile)}`)
+}
+
+export function createProfileLockfile(designProfile: string): Promise<ProfileLockfile> {
+  return request('/api/v1/skill-context/lockfile', {
+    body: JSON.stringify({ designProfile }),
+    method: 'POST',
+  })
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

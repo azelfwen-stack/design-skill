@@ -1,0 +1,183 @@
+import { createHash } from 'node:crypto'
+import type { DesignProfileManifest } from '../../../../packages/contracts/src/profile.js'
+import type { AssetPlatformDatabase } from '../db/schema.js'
+
+type LockedAsset = {
+  assetKey: string
+  assetVersionId: string
+  payload: Record<string, unknown>
+  type: 'base_component' | 'icon_map' | 'pattern' | 'theme'
+  version: string
+}
+
+type ProfileVersionRow = {
+  manifest_json: string
+  profile_key: string
+  version: string
+}
+
+export type SkillContext = {
+  aiRules: unknown[]
+  base: { assetKey: string; version: string }
+  components: unknown[]
+  designProfile: string
+  icons: Record<string, unknown>
+  patterns: Array<{ assetKey: string; payload: Record<string, unknown>; version: string }>
+  theme: { assetKey: string; tokens: Record<string, unknown>; version: string }
+}
+
+export type DesignProfileLockfile = {
+  assets: Array<{ assetKey: string; assetVersionId: string; contentHash: string; version: string }>
+  contentHash: string
+  designProfile: string
+  schemaVersion: 1
+}
+
+export type ResolutionFailure = { code: string; message: string; statusCode: 404 | 409 }
+export type Resolution<T> = { value: T } | { error: ResolutionFailure }
+
+export function resolveSkillContext(db: AssetPlatformDatabase, rawSelector: unknown): Resolution<SkillContext> {
+  const resolved = resolveLockedProfile(db, rawSelector)
+  if ('error' in resolved) return resolved
+  const { designProfile, assets } = resolved.value
+  const base = assets.find((asset) => asset.type === 'base_component')!
+  const theme = assets.find((asset) => asset.type === 'theme')!
+  const icons = assets.find((asset) => asset.type === 'icon_map')!
+
+  return {
+    value: {
+      aiRules: listValue(base.payload.aiRules),
+      base: { assetKey: base.assetKey, version: base.version },
+      components: listValue(base.payload.components),
+      designProfile,
+      icons: icons.payload,
+      patterns: assets
+        .filter((asset) => asset.type === 'pattern')
+        .map((asset) => ({ assetKey: asset.assetKey, payload: asset.payload, version: asset.version })),
+      theme: { assetKey: theme.assetKey, tokens: theme.payload, version: theme.version },
+    },
+  }
+}
+
+export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: unknown): Resolution<DesignProfileLockfile> {
+  const resolved = resolveLockedProfile(db, rawSelector)
+  if ('error' in resolved) return resolved
+  const assets = resolved.value.assets.map((asset) => ({
+    assetKey: asset.assetKey,
+    assetVersionId: asset.assetVersionId,
+    contentHash: hash(asset.payload),
+    version: asset.version,
+  }))
+  const content = { assets, designProfile: resolved.value.designProfile, schemaVersion: 1 as const }
+  return { value: { ...content, contentHash: hash(content) } }
+}
+
+function resolveLockedProfile(
+  db: AssetPlatformDatabase,
+  rawSelector: unknown,
+): Resolution<{ assets: LockedAsset[]; designProfile: string }> {
+  const selector = parseSelector(rawSelector)
+  if ('error' in selector) return selector
+  const row = db.prepare(`
+    SELECT design_profiles.profile_key, design_profile_versions.version, design_profile_versions.manifest_json
+    FROM design_profile_versions
+    JOIN design_profiles ON design_profiles.id = design_profile_versions.profile_id
+    WHERE design_profiles.profile_key = ?
+      AND design_profile_versions.version = ?
+      AND design_profile_versions.status = 'published'
+  `).get(selector.value.profileKey, selector.value.version) as ProfileVersionRow | undefined
+  if (!row) {
+    return { error: { code: 'PROFILE_VERSION_NOT_FOUND', message: 'Published Profile version not found.', statusCode: 404 } }
+  }
+
+  const manifest = parseManifest(row.manifest_json)
+  if (!manifest) {
+    return { error: { code: 'PROFILE_LOCK_INVALID', message: 'Published Profile manifest is invalid.', statusCode: 409 } }
+  }
+  const assets = manifest.assets.map((lock) => getLockedAsset(db, lock))
+  if (assets.some((asset) => !asset) || !hasRequiredAssets(assets as LockedAsset[])) {
+    return { error: { code: 'PROFILE_LOCK_INVALID', message: 'Published Profile must reference exact required asset versions.', statusCode: 409 } }
+  }
+  return { value: { assets: assets as LockedAsset[], designProfile: `${row.profile_key}@${row.version}` } }
+}
+
+function parseSelector(rawSelector: unknown): Resolution<{ profileKey: string; version: string }> {
+  if (typeof rawSelector !== 'string') return { error: selectorFailure() }
+  const match = rawSelector.match(/^([a-z][a-z0-9-]*)@(0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/)
+  if (!match) return { error: selectorFailure() }
+  return { value: { profileKey: match[1], version: match[2] } }
+}
+
+function selectorFailure(): ResolutionFailure {
+  return {
+    code: 'DESIGN_PROFILE_VERSION_REQUIRED',
+    message: 'designProfile must use an exact published key@0.x.y version, never latest.',
+    statusCode: 409,
+  }
+}
+
+function parseManifest(value: string): DesignProfileManifest | undefined {
+  try {
+    const manifest = JSON.parse(value) as DesignProfileManifest
+    return Array.isArray(manifest.assets) ? manifest : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function getLockedAsset(
+  db: AssetPlatformDatabase,
+  lock: DesignProfileManifest['assets'][number],
+): LockedAsset | undefined {
+  const row = db.prepare(`
+    SELECT assets.asset_key, assets.type, asset_versions.id, asset_versions.version, asset_versions.payload_json
+    FROM asset_versions
+    JOIN assets ON assets.id = asset_versions.asset_id
+    WHERE asset_versions.id = ?
+      AND assets.asset_key = ?
+      AND asset_versions.version = ?
+      AND asset_versions.status = 'published'
+  `).get(lock.assetVersionId, lock.assetKey, lock.version) as {
+    asset_key: string
+    id: string
+    payload_json: string
+    type: LockedAsset['type']
+    version: string
+  } | undefined
+  if (!row) return undefined
+  try {
+    return {
+      assetKey: row.asset_key,
+      assetVersionId: row.id,
+      payload: JSON.parse(row.payload_json) as Record<string, unknown>,
+      type: row.type,
+      version: row.version,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+function hasRequiredAssets(assets: LockedAsset[]): boolean {
+  return assets.filter((asset) => asset.type === 'base_component').length === 1
+    && assets.filter((asset) => asset.type === 'theme').length === 1
+    && assets.filter((asset) => asset.type === 'icon_map').length === 1
+    && assets.filter((asset) => asset.type === 'pattern').length > 0
+}
+
+function listValue(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+function hash(value: unknown): string {
+  return `sha256:${createHash('sha256').update(stableJson(value)).digest('hex')}`
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const object = value as Record<string, unknown>
+    return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${stableJson(object[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
