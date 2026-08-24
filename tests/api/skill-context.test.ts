@@ -1,11 +1,17 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createDatabase } from '../../apps/api/src/db/schema.js'
 import { createServer } from '../../apps/api/src/server.js'
 
 describe('skill context API', () => {
   const servers: Array<ReturnType<typeof createServer>> = []
+  const temporaryDirectories: string[] = []
 
   afterEach(async () => {
     await Promise.all(servers.splice(0).map((server) => server.close()))
+    for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { force: true, recursive: true })
   })
 
   function createTestServer() {
@@ -83,6 +89,53 @@ describe('skill context API', () => {
     expect(latest.statusCode).toBe(409)
     expect(missingVersion.statusCode).toBe(409)
     expect(missingProfile.statusCode).toBe(404)
+  })
+
+  it('normalizes the legacy persisted base component snapshot without changing its locked version', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'asset-platform-legacy-skill-context-'))
+    temporaryDirectories.push(directory)
+    const databasePath = join(directory, 'asset-platform.db')
+    const database = createDatabase(databasePath)
+    database.prepare(`
+      INSERT INTO assets (id, type, asset_key, name)
+      VALUES ('asset:@org/ui-vue', 'base_component', '@org/ui-vue', '组织 Vue 组件基线')
+    `).run()
+    database.prepare(`
+      INSERT INTO asset_versions (id, asset_id, version, status, payload_json, base_version_id, created_by)
+      VALUES (?, 'asset:@org/ui-vue', '0.1.0', 'published', ?, NULL, 'system')
+    `).run(
+      'asset-version:@org/ui-vue:0.1.0',
+      JSON.stringify({ components: ['AppButton', 'AppInput', 'AppTable', 'AppQueryBar'], version: '0.1.0' }),
+    )
+    database.close()
+
+    const server = createServer(databasePath)
+    servers.push(server)
+    await publishEducationProfile(server)
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/v1/skill-context?designProfile=edu-admin@0.1.0',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({
+      aiRules: ['页面不得直接使用 ElButton'],
+      base: { package: '@org/ui-vue', version: '0.1.0' },
+      components: [
+        { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton', version: '0.1.0' },
+        { aiRules: [], id: 'AppInput', version: '0.1.0' },
+        { aiRules: [], id: 'AppTable', version: '0.1.0' },
+        { aiRules: [], id: 'AppQueryBar', version: '0.1.0' },
+      ],
+    })
+    const storedDatabase = createDatabase(databasePath)
+    expect(storedDatabase.prepare('SELECT version, payload_json FROM asset_versions WHERE id = ?')
+      .get('asset-version:@org/ui-vue:0.1.0')).toMatchObject({
+        payload_json: JSON.stringify({ components: ['AppButton', 'AppInput', 'AppTable', 'AppQueryBar'], version: '0.1.0' }),
+        version: '0.1.0',
+      })
+    storedDatabase.close()
   })
 
   it('creates a stable lockfile with exact asset versions', async () => {

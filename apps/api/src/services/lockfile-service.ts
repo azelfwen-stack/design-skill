@@ -10,6 +10,13 @@ type LockedAsset = {
   version: string
 }
 
+const legacyBaseComponentAiRules: Record<string, string[]> = {
+  AppButton: ['页面不得直接使用 ElButton'],
+  AppInput: [],
+  AppQueryBar: [],
+  AppTable: [],
+}
+
 type ProfileVersionRow = {
   created_at: string
   manifest_json: string
@@ -193,6 +200,9 @@ function hasRequiredAssets(assets: LockedAsset[]): boolean {
 function componentMetadata(base: LockedAsset): Array<{ aiRules: string[]; id: string }> {
   const components = base.payload.components
   if (!Array.isArray(components)) return []
+  if (base.assetKey === '@org/ui-vue' && base.version === '0.1.0' && components.every((component) => typeof component === 'string')) {
+    return components.flatMap((id) => legacyBaseComponentAiRules[id] ? [{ aiRules: legacyBaseComponentAiRules[id], id }] : [])
+  }
   return components.flatMap((component) => {
     if (!component || typeof component !== 'object') return []
     const metadata = component as { aiRules?: unknown; id?: unknown }
