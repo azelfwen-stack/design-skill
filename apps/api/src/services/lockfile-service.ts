@@ -11,18 +11,20 @@ type LockedAsset = {
 }
 
 type ProfileVersionRow = {
+  created_at: string
   manifest_json: string
   profile_key: string
   version: string
 }
 
 export type SkillContext = {
-  aiRules: unknown[]
-  base: { assetKey: string; version: string }
-  components: unknown[]
+  aiRules: string[]
+  base: { package: string; version: string }
+  components: Array<{ aiRules: string[]; id: string; version: string }>
   designProfile: string
   icons: Record<string, unknown>
-  patterns: Array<{ assetKey: string; payload: Record<string, unknown>; version: string }>
+  patterns: Array<{ id: string; version: string }>
+  resolvedAt: string
   theme: { assetKey: string; tokens: Record<string, unknown>; version: string }
 }
 
@@ -30,8 +32,11 @@ export type DesignProfileLockfile = {
   assets: Array<{ assetKey: string; assetVersionId: string; contentHash: string; version: string }>
   contentHash: string
   designProfile: string
+  generatedAt: string
   schemaVersion: 1
 }
+
+export type LockfileDownload = { content: string; filename: string }
 
 export type ResolutionFailure = { code: string; message: string; statusCode: 404 | 409 }
 export type Resolution<T> = { value: T } | { error: ResolutionFailure }
@@ -39,27 +44,29 @@ export type Resolution<T> = { value: T } | { error: ResolutionFailure }
 export function resolveSkillContext(db: AssetPlatformDatabase, rawSelector: unknown): Resolution<SkillContext> {
   const resolved = resolveLockedProfile(db, rawSelector)
   if ('error' in resolved) return resolved
-  const { designProfile, assets } = resolved.value
+  const { designProfile, assets, publishedAt } = resolved.value
   const base = assets.find((asset) => asset.type === 'base_component')!
   const theme = assets.find((asset) => asset.type === 'theme')!
   const icons = assets.find((asset) => asset.type === 'icon_map')!
 
+  const components = componentMetadata(base).map((component) => ({ ...component, version: base.version }))
   return {
     value: {
-      aiRules: listValue(base.payload.aiRules),
-      base: { assetKey: base.assetKey, version: base.version },
-      components: listValue(base.payload.components),
+      aiRules: components.flatMap((component) => component.aiRules),
+      base: { package: base.assetKey, version: base.version },
+      components,
       designProfile,
       icons: icons.payload,
       patterns: assets
         .filter((asset) => asset.type === 'pattern')
-        .map((asset) => ({ assetKey: asset.assetKey, payload: asset.payload, version: asset.version })),
+        .map((asset) => ({ id: asset.assetKey, version: asset.version })),
+      resolvedAt: publishedAt,
       theme: { assetKey: theme.assetKey, tokens: theme.payload, version: theme.version },
     },
   }
 }
 
-export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: unknown): Resolution<DesignProfileLockfile> {
+export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: unknown): Resolution<LockfileDownload> {
   const resolved = resolveLockedProfile(db, rawSelector)
   if ('error' in resolved) return resolved
   const assets = resolved.value.assets.map((asset) => ({
@@ -68,18 +75,30 @@ export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: un
     contentHash: hash(asset.payload),
     version: asset.version,
   }))
-  const content = { assets, designProfile: resolved.value.designProfile, schemaVersion: 1 as const }
-  return { value: { ...content, contentHash: hash(content) } }
+  const lockfile = {
+    assets,
+    designProfile: resolved.value.designProfile,
+    generatedAt: resolved.value.publishedAt,
+    schemaVersion: 1 as const,
+  }
+  const content: DesignProfileLockfile = { ...lockfile, contentHash: hash(lockfile) }
+  return {
+    value: {
+      content: JSON.stringify(content, null, 2),
+      filename: `${resolved.value.designProfile.replace('@', '-')}.design-profile.lock.json`,
+    },
+  }
 }
 
 function resolveLockedProfile(
   db: AssetPlatformDatabase,
   rawSelector: unknown,
-): Resolution<{ assets: LockedAsset[]; designProfile: string }> {
+): Resolution<{ assets: LockedAsset[]; designProfile: string; publishedAt: string }> {
   const selector = parseSelector(rawSelector)
   if ('error' in selector) return selector
   const row = db.prepare(`
-    SELECT design_profiles.profile_key, design_profile_versions.version, design_profile_versions.manifest_json
+    SELECT design_profiles.profile_key, design_profile_versions.version,
+      design_profile_versions.manifest_json, design_profile_versions.created_at
     FROM design_profile_versions
     JOIN design_profiles ON design_profiles.id = design_profile_versions.profile_id
     WHERE design_profiles.profile_key = ?
@@ -98,7 +117,13 @@ function resolveLockedProfile(
   if (assets.some((asset) => !asset) || !hasRequiredAssets(assets as LockedAsset[])) {
     return { error: { code: 'PROFILE_LOCK_INVALID', message: 'Published Profile must reference exact required asset versions.', statusCode: 409 } }
   }
-  return { value: { assets: assets as LockedAsset[], designProfile: `${row.profile_key}@${row.version}` } }
+  return {
+    value: {
+      assets: assets as LockedAsset[],
+      designProfile: `${row.profile_key}@${row.version}`,
+      publishedAt: toIsoDate(row.created_at),
+    },
+  }
 }
 
 function parseSelector(rawSelector: unknown): Resolution<{ profileKey: string; version: string }> {
@@ -165,8 +190,24 @@ function hasRequiredAssets(assets: LockedAsset[]): boolean {
     && assets.filter((asset) => asset.type === 'pattern').length > 0
 }
 
-function listValue(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
+function componentMetadata(base: LockedAsset): Array<{ aiRules: string[]; id: string }> {
+  const components = base.payload.components
+  if (!Array.isArray(components)) return []
+  return components.flatMap((component) => {
+    if (!component || typeof component !== 'object') return []
+    const metadata = component as { aiRules?: unknown; id?: unknown }
+    if (typeof metadata.id !== 'string') return []
+    return [{
+      aiRules: Array.isArray(metadata.aiRules) && metadata.aiRules.every((rule) => typeof rule === 'string')
+        ? metadata.aiRules
+        : [],
+      id: metadata.id,
+    }]
+  })
+}
+
+function toIsoDate(value: string): string {
+  return `${value.replace(' ', 'T')}Z`
 }
 
 function hash(value: unknown): string {

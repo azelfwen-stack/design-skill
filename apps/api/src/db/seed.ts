@@ -14,7 +14,12 @@ const baselineAssets: BaselineAsset[] = [
     type: 'base_component',
     name: '组织 Vue 组件基线',
     payload: {
-      components: ['AppButton', 'AppInput', 'AppTable', 'AppQueryBar'],
+      components: [
+        { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton' },
+        { aiRules: [], id: 'AppInput' },
+        { aiRules: [], id: 'AppTable' },
+        { aiRules: [], id: 'AppQueryBar' },
+      ],
       version: '0.1.0',
     },
   },

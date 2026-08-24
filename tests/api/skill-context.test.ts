@@ -51,23 +51,25 @@ describe('skill context API', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({
-      aiRules: [],
-      base: { assetKey: '@org/ui-vue', version: '0.1.0' },
-      components: ['AppButton', 'AppInput', 'AppTable', 'AppQueryBar'],
+    expect(response.json()).toMatchObject({
+      aiRules: ['页面不得直接使用 ElButton'],
+      base: { package: '@org/ui-vue', version: '0.1.0' },
+      components: [
+        { aiRules: ['页面不得直接使用 ElButton'], id: 'AppButton', version: '0.1.0' },
+        { aiRules: [], id: 'AppInput', version: '0.1.0' },
+        { aiRules: [], id: 'AppTable', version: '0.1.0' },
+        { aiRules: [], id: 'AppQueryBar', version: '0.1.0' },
+      ],
       designProfile: 'edu-admin@0.1.0',
       icons: { add: 'Plus', delete: 'Delete', edit: 'Edit' },
-      patterns: [{
-        assetKey: 'ListPage',
-        payload: { fixture: 'ListPageFixture', uses: ['AppQueryBar', 'AppTable', 'AppButton'] },
-        version: '0.1.0',
-      }],
+      patterns: [{ id: 'ListPage', version: '0.1.0' }],
       theme: {
         assetKey: 'education-light',
         tokens: { buttonHeight: 32, colorPrimary: '#409EFF', radius: 8 },
         version: '0.1.0',
       },
     })
+    expect(response.json()).toMatchObject({ resolvedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/) })
   })
 
   it('rejects mutable or missing Profile version selectors and does not resolve unknown profiles', async () => {
@@ -102,7 +104,13 @@ describe('skill context API', () => {
     expect(second.statusCode).toBe(200)
     expect(first.json()).toEqual(second.json())
     expect(first.json()).toMatchObject({
+      content: expect.any(String),
+      filename: 'edu-admin-0.1.0.design-profile.lock.json',
+    })
+    const content = JSON.parse((first.json() as { content: string }).content) as Record<string, unknown>
+    expect(content).toMatchObject({
       designProfile: 'edu-admin@0.1.0',
+      generatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
       assets: expect.arrayContaining([
         expect.objectContaining({ assetKey: '@org/ui-vue', version: '0.1.0' }),
         expect.objectContaining({ assetKey: 'education-light', version: '0.1.0' }),

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   createProfileLockfile,
   getProfileVersion,
   getSkillContext,
-  type ProfileLockfile,
+  type ProfileLockfileDownload,
   type ProfileVersionResponse,
   type SkillContextResponse,
 } from '../services/api.js'
@@ -16,44 +16,66 @@ const props = defineProps<{ profileKey: string; version: string }>()
 const errorMessage = ref('')
 const profile = ref<ProfileVersionResponse>()
 const context = ref<SkillContextResponse>()
-const lockfile = ref<ProfileLockfile>()
+const lockfile = ref<ProfileLockfileDownload>()
+const copyError = ref('')
 const previewError = ref('')
 const previewLoading = ref(false)
 const designProfile = computed(() => profile.value ? `${profile.value.profileKey}@${profile.value.version}` : '')
-const lockfileValue = computed(() => lockfile.value ? JSON.stringify(lockfile.value, null, 2) : '')
+const lockfileValue = computed(() => lockfile.value?.content ?? '')
 const contextValue = computed(() => context.value ? JSON.stringify(context.value, null, 2) : '')
+let loadToken = 0
+let previewToken = 0
 
-onMounted(() => void load())
+watch(() => [props.profileKey, props.version], () => void load(), { flush: 'sync', immediate: true })
 
 async function load() {
+  const token = ++loadToken
+  ++previewToken
   errorMessage.value = ''
+  copyError.value = ''
+  context.value = undefined
+  lockfile.value = undefined
+  profile.value = undefined
   try {
-    profile.value = await getProfileVersion(props.profileKey, props.version)
+    const nextProfile = await getProfileVersion(props.profileKey, props.version)
+    if (token !== loadToken) return
+    profile.value = nextProfile
     await refreshPreview()
   } catch (error) {
+    if (token !== loadToken) return
     errorMessage.value = error instanceof Error ? error.message : '档案版本暂不可用。'
   }
 }
 
 async function copyRequestValue() {
-  if (designProfile.value) await navigator.clipboard?.writeText(designProfile.value)
+  if (!designProfile.value) return
+  copyError.value = ''
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+    await navigator.clipboard.writeText(designProfile.value)
+  } catch {
+    copyError.value = '复制失败，请手动复制调用值。'
+  }
 }
 
 async function refreshPreview() {
   if (!designProfile.value) return
+  const selector = designProfile.value
+  const token = ++previewToken
   previewError.value = ''
   previewLoading.value = true
   try {
     const [nextContext, nextLockfile] = await Promise.all([
-      getSkillContext(designProfile.value),
-      createProfileLockfile(designProfile.value),
+      getSkillContext(selector),
+      createProfileLockfile(selector),
     ])
+    if (token !== previewToken || selector !== designProfile.value) return
     context.value = nextContext
     lockfile.value = nextLockfile
   } catch (error) {
-    previewError.value = error instanceof Error ? error.message : 'Skill Context 暂不可用。'
+    if (token === previewToken && selector === designProfile.value) previewError.value = error instanceof Error ? error.message : 'Skill Context 暂不可用。'
   } finally {
-    previewLoading.value = false
+    if (token === previewToken) previewLoading.value = false
   }
 }
 
@@ -63,7 +85,7 @@ function downloadLockfile() {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = 'design-profile.lock.json'
+  link.download = lockfile.value.filename
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -74,7 +96,7 @@ function downloadLockfile() {
     <template #top>
       <header class="profile-version-page__header">
         <div><p class="profile-version-page__eyebrow">Design Profile</p><h1>{{ profile ? `${profile.profileKey}@${profile.version}` : '档案详情' }}</h1><p>已发布 · 只读版本</p></div>
-        <div class="profile-version-page__actions"><AppButton :disabled="!profile" @click="copyRequestValue">复制调用值</AppButton><AppButton :disabled="!profile || previewLoading" @click="refreshPreview">{{ previewLoading ? '刷新中' : '刷新预览' }}</AppButton><AppButton :disabled="!lockfile" @click="downloadLockfile">下载锁定文件</AppButton></div>
+        <div class="profile-version-page__actions"><p v-if="copyError" class="profile-version-page__error">{{ copyError }}</p><AppButton :disabled="!profile" @click="copyRequestValue">复制调用值</AppButton><AppButton :disabled="!profile || previewLoading" @click="refreshPreview">{{ previewLoading ? '刷新中' : '刷新预览' }}</AppButton><AppButton :disabled="!lockfile" @click="downloadLockfile">下载锁定文件</AppButton></div>
       </header>
     </template>
     <template #left><nav class="profile-version-page__tree" aria-label="档案导航"><SdTreeItem @click="window.location.hash = '#/profiles'">Design Profile</SdTreeItem><SdTreeItem active>版本详情</SdTreeItem></nav></template>
