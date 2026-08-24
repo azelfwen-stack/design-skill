@@ -163,7 +163,8 @@ export function getComponentSchema(id: unknown): ComponentDefinition | undefined
   return typeof id === 'string' ? COMPONENT_DEFINITIONS.find((definition) => definition.id === id) : undefined
 }
 
-export function validateComponentPackagePayload(payload: Record<string, unknown>): string[] {
+export function validateComponentPackagePayload(payload: unknown): string[] {
+  if (!isRecord(payload)) return ['Component package payload must be an object.']
   if (Object.keys(payload).length !== 1 || !('componentOverrides' in payload)) {
     return ['Only componentOverrides may be changed in a component package draft.']
   }

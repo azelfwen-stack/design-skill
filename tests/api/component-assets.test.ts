@@ -53,6 +53,25 @@ describe('component asset API', () => {
     expect(response.json()).toMatchObject({ code: 'COMPONENT_OVERRIDE_INVALID' })
   })
 
+  it('rejects a non-object component draft payload with a structured client error', async () => {
+    const server = createTestServer()
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/assets/asset:@org%2Fui-vue/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    const { draftId } = created.json() as { draftId: string }
+
+    const response = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: { payload: 'x', revision: 1 },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ code: 'COMPONENT_OVERRIDE_INVALID' })
+  })
+
   it('publishes a component override without modifying its published baseline', async () => {
     const server = createTestServer()
     const created = await server.inject({
