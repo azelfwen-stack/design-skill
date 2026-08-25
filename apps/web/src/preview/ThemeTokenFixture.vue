@@ -43,7 +43,7 @@ const rows = [
     </div>
 
     <div v-else-if="section === 'spacing'" class="theme-token-fixture__spacing">
-      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">保存草稿</AppButton><span class="theme-token-fixture__compact-action"><AppButton loading type="primary">紧凑操作</AppButton></span><span class="theme-token-fixture__regular-action"><AppButton><span>+</span><span>常规间距</span></AppButton></span><AppButton>取消</AppButton></article>
+      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">保存草稿</AppButton><span class="theme-token-fixture__compact-action"><AppButton loading type="primary">紧凑操作</AppButton></span><span class="theme-token-fixture__regular-action"><AppButton>上一步</AppButton><AppButton>下一步</AppButton></span><AppButton>取消</AppButton></article>
       <article aria-label="AppInput"><h3>AppInput</h3><AppInput model-value="间距 Token" /></article>
       <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect open model-value="course" :options="options" /></article>
       <article aria-label="AppTable"><h3>AppTable</h3><AppTable :columns="columns" :rows="rows" /></article>
@@ -78,7 +78,7 @@ const rows = [
 .theme-token-fixture__success-action { --sd-button-primary-color: var(--theme-color-success); }
 .theme-token-fixture__warning-select { --sd-select-border-color: var(--theme-color-warning); display: block; }
 .theme-token-fixture__compact-action { --sd-button-icon-gap: var(--theme-spacing-xs); }
-.theme-token-fixture__regular-action { --sd-button-icon-gap: var(--theme-spacing-sm); }
+.theme-token-fixture__regular-action { display: inline-flex; gap: var(--theme-spacing-sm, var(--space-2)); }
 .theme-token-fixture__small-radius { --sd-button-radius: var(--theme-radius-sm); }
 .theme-token-fixture__large-radius { --sd-dialog-radius: var(--theme-radius-lg); display: block; }
 @media (max-width: 760px) { .theme-token-fixture__grid { grid-template-columns: 1fr; } .theme-token-fixture__grid article:last-child { grid-column: auto; } }

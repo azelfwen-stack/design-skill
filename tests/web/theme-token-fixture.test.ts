@@ -58,17 +58,19 @@ describe('theme token fixture', () => {
 
     expect(source).toContain('<AppButton type="primary" disabled>信息</AppButton>')
     expect(source).toContain('<AppInput model-value="" placeholder="辅助文本 Token" />')
-    expect(source).toContain('--sd-button-icon-gap: var(--theme-spacing-sm)')
     expect(source).toContain('<AppSelect open model-value="course" :options="options" />')
     expect(html).toContain('app-dialog--preview')
     expect(html).toContain('教育管理主题')
     expect(html).toContain('组件资产包')
   })
 
-  it('renders two visible children in the spacing.sm Button consumer so its icon gap is observable', async () => {
+  it('uses spacing.sm as the direct gap between real spacing fixture actions', async () => {
+    const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
     const html = await renderFixture('spacing', ['AppButton'])
 
-    expect(html).toMatch(/theme-token-fixture__regular-action[\s\S]*?<span[^>]*>\+<\/span><span[^>]*>常规间距<\/span>/)
+    expect(source).toContain('.theme-token-fixture__regular-action { display: inline-flex; gap: var(--theme-spacing-sm, var(--space-2)); }')
+    expect(html).toMatch(/class="theme-token-fixture__regular-action"[^>]*><button/)
+    expect(html).toMatch(/上一步[\s\S]*?<\/button><button[\s\S]*?下一步/)
   })
 
   it('reports only wrappers that consume the danger Token and keeps the supplied footer accurate', async () => {
