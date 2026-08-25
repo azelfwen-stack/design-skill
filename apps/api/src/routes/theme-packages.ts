@@ -275,7 +275,10 @@ function insertDraft(
   actor: string,
 ): void {
   const manifest = JSON.parse(base.manifest_json) as ThemePackageManifest
-  const payload: ThemePackageDraftPayload = { ...manifest, baseComponentOverrides: {} }
+  const payload: ThemePackageDraftPayload = {
+    ...manifest,
+    baseComponentOverrides: manifest.baseComponentOverrides ?? {},
+  }
   db.prepare(`
     INSERT INTO theme_package_drafts (id, theme_package_id, base_version_id, payload_json, updated_by)
     VALUES (?, ?, ?, ?, ?)

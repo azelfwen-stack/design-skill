@@ -198,6 +198,7 @@ describe('theme draft publishing API', () => {
     expect(published.json()).toEqual({
       manifest: {
         baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+        baseComponentOverrides: { AppTable: { rowHeight: 48 } },
         iconMap: { assetKey: 'education-icons', version: '0.1.0' },
         pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
         theme: completeThemePayload,

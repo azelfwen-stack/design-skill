@@ -1,17 +1,17 @@
 import { type ThemePayloadV2, validateThemePayload } from './theme.js'
 
 export type ThemePackageDependency = { assetKey: string; version: string }
+export type ThemePackageComponentOverrides = Record<string, Record<string, string | number>>
 
 export type ThemePackageManifest = {
   baseComponent: ThemePackageDependency
+  baseComponentOverrides: ThemePackageComponentOverrides
   iconMap: ThemePackageDependency
   pagePattern: ThemePackageDependency
   theme: ThemePayloadV2
 }
 
-export type ThemePackageDraftPayload = ThemePackageManifest & {
-  baseComponentOverrides: Record<string, Record<string, string | number>>
-}
+export type ThemePackageDraftPayload = ThemePackageManifest
 
 export type ThemePackageSourceMetadata = {
   source_theme_key?: string
@@ -29,7 +29,10 @@ export function validateThemePackageManifest(manifest: unknown): ThemePackageVal
   const errors: Record<string, string> = {}
   if (!isRecord(manifest)) return { valid: false, errors: { manifest: 'Theme package manifest 必须是对象。' } }
 
-  validateManifest(manifest, manifestRoots, errors)
+  validateManifest(manifest, draftRoots, manifestRoots, errors)
+  if (Object.prototype.hasOwnProperty.call(manifest, 'baseComponentOverrides')) {
+    validateOverrides(manifest.baseComponentOverrides, errors)
+  }
   return result(errors)
 }
 
@@ -40,7 +43,7 @@ export function validateThemePackageDraftPayload(
   const errors: Record<string, string> = {}
   if (!isRecord(payload)) return { valid: false, errors: { payload: 'Theme package 草稿必须是对象。' } }
 
-  validateManifest(payload, draftRoots, errors)
+  validateManifest(payload, draftRoots, draftRoots, errors)
   validateOverrides(payload.baseComponentOverrides, errors)
   if (lockedManifest !== undefined) validateLockedDependencies(payload, lockedManifest, errors)
   return result(errors)
@@ -69,9 +72,10 @@ export function validateThemePackageSource(
 function validateManifest(
   manifest: Record<string, unknown>,
   allowedRoots: readonly string[],
+  requiredRoots: readonly string[],
   errors: Record<string, string>,
 ): void {
-  checkExactFields(manifest, allowedRoots, '', errors)
+  checkExactFields(manifest, allowedRoots, '', errors, requiredRoots)
   for (const root of dependencyRoots) validateDependency(manifest[root], root, errors)
 
   const themeValidation = validateThemePayload(manifest.theme)
@@ -127,9 +131,15 @@ function sameDependency(left: unknown, right: unknown): boolean {
     && left.version === right.version
 }
 
-function checkExactFields(record: Record<string, unknown>, allowed: readonly string[], path: string, errors: Record<string, string>): void {
+function checkExactFields(
+  record: Record<string, unknown>,
+  allowed: readonly string[],
+  path: string,
+  errors: Record<string, string>,
+  required: readonly string[] = allowed,
+): void {
   for (const key of Object.keys(record)) if (!allowed.includes(key)) errors[path ? `${path}.${key}` : key] = '不支持该字段。'
-  for (const key of allowed) if (!Object.prototype.hasOwnProperty.call(record, key)) errors[path ? `${path}.${key}` : key] = '缺少必填字段。'
+  for (const key of required) if (!Object.prototype.hasOwnProperty.call(record, key)) errors[path ? `${path}.${key}` : key] = '缺少必填字段。'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

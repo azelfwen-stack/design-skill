@@ -84,6 +84,7 @@ export function seedAssets(db: AssetPlatformDatabase): void {
       VALUES ('theme-package-version:education-admin-base:0.1.0', 'theme-package:education-admin-base', '0.1.0', 'published', ?, NULL, 'system')
     `).run(JSON.stringify({
       baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+      baseComponentOverrides: {},
       iconMap: { assetKey: 'education-icons', version: '0.1.0' },
       pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
       theme: themeDefaults,

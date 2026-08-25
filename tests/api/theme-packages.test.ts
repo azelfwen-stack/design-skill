@@ -14,19 +14,25 @@ type ThemePackageContract = {
 const themePackageContract = await import('../../packages/contracts/src/theme-package.js')
   .catch((): Partial<ThemePackageContract> => ({}))
 
-const baseManifest = {
+const legacyBaseManifest = {
   baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
   iconMap: { assetKey: 'education-icons', version: '0.1.0' },
   pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
   theme: themeDefaults,
 }
 
+const baseManifest = {
+  ...legacyBaseManifest,
+  baseComponentOverrides: {},
+}
+
 describe('Theme package contracts', () => {
-  it('accepts the complete four-part manifest and rejects malformed dependency roots', () => {
+  it('accepts legacy and override-preserving manifests and rejects malformed dependency roots', () => {
     expect(themePackageContract.validateThemePackageManifest).toBeTypeOf('function')
     if (!themePackageContract.validateThemePackageManifest) return
 
     expect(themePackageContract.validateThemePackageManifest(baseManifest)).toEqual({ valid: true, errors: {} })
+    expect(themePackageContract.validateThemePackageManifest(legacyBaseManifest)).toEqual({ valid: true, errors: {} })
     expect(themePackageContract.validateThemePackageManifest({
       ...baseManifest,
       iconMap: { assetKey: 'education-icons', version: 'latest' },

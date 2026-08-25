@@ -299,6 +299,7 @@ function publishThemePackageDraft(
   const payload = JSON.parse(draft.payload_json) as ThemePackageDraftPayload
   const manifest: ThemePackageManifest = {
     baseComponent: payload.baseComponent,
+    baseComponentOverrides: payload.baseComponentOverrides,
     iconMap: payload.iconMap,
     pagePattern: payload.pagePattern,
     theme: payload.theme,

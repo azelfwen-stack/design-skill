@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DesignProfileManifest } from '../../../../packages/contracts/src/profile.js'
 import type { ThemePayloadV2 } from '../../../../packages/contracts/src/theme.js'
 import {
+  type ThemePackageComponentOverrides,
   type ThemePackageDependency,
   type ThemePackageManifest,
   validateThemePackageManifest,
@@ -43,6 +44,7 @@ type ThemePackageVersionRow = {
 
 type ResolvedProfileLock = {
   assets: LockedAsset[]
+  baseComponentOverrides?: ThemePackageComponentOverrides
   themePackageVersionId?: string
 }
 
@@ -82,12 +84,12 @@ export type Resolution<T> = { value: T } | { error: ResolutionFailure }
 export function resolveSkillContext(db: AssetPlatformDatabase, rawSelector: unknown): Resolution<SkillContext> {
   const resolved = resolveLockedProfile(db, rawSelector)
   if ('error' in resolved) return resolved
-  const { designProfile, assets, publishedAt } = resolved.value
+  const { designProfile, assets, baseComponentOverrides, publishedAt } = resolved.value
   const base = assets.find((asset) => asset.type === 'base_component')!
   const theme = assets.find((asset) => asset.type === 'theme')!
   const icons = assets.find((asset) => asset.type === 'icon_map')!
 
-  const components = componentMetadata(base)
+  const components = componentMetadata(base, baseComponentOverrides)
   return {
     value: {
       aiRules: components.flatMap((component) => component.aiRules),
@@ -121,7 +123,7 @@ export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: un
   const base = resolved.value.assets.find((asset) => asset.type === 'base_component')!
   const lockfile = {
     assets,
-    components: componentMetadata(base),
+    components: componentMetadata(base, resolved.value.baseComponentOverrides),
     designProfile: resolved.value.designProfile,
     generatedAt: resolved.value.publishedAt,
     schemaVersion: 1 as const,
@@ -141,7 +143,13 @@ export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: un
 function resolveLockedProfile(
   db: AssetPlatformDatabase,
   rawSelector: unknown,
-): Resolution<{ assets: LockedAsset[]; designProfile: string; publishedAt: string; themePackageVersionId?: string }> {
+): Resolution<{
+  assets: LockedAsset[]
+  baseComponentOverrides?: ThemePackageComponentOverrides
+  designProfile: string
+  publishedAt: string
+  themePackageVersionId?: string
+}> {
   const selector = parseSelector(rawSelector)
   if ('error' in selector) return selector
   const row = db.prepare(`
@@ -170,6 +178,9 @@ function resolveLockedProfile(
   return {
     value: {
       assets: locked.assets,
+      ...(locked.baseComponentOverrides
+        ? { baseComponentOverrides: locked.baseComponentOverrides }
+        : {}),
       designProfile: `${row.profile_key}@${row.version}`,
       publishedAt: toIsoDate(row.created_at),
       ...(locked.themePackageVersionId ? { themePackageVersionId: locked.themePackageVersionId } : {}),
@@ -247,6 +258,7 @@ function resolveThemePackageLock(
   }
   return {
     assets: [base, icons, theme, pattern],
+    baseComponentOverrides: packageManifest.baseComponentOverrides ?? {},
     themePackageVersionId: row.id,
   }
 }
@@ -341,13 +353,24 @@ function hasRequiredAssets(assets: LockedAsset[]): boolean {
     && assets.filter((asset) => asset.type === 'pattern').length > 0
 }
 
-function componentMetadata(base: LockedAsset): ComponentMetadata[] {
+function componentMetadata(
+  base: LockedAsset,
+  packageOverrides: ThemePackageComponentOverrides = {},
+): ComponentMetadata[] {
   const components = base.payload.components
   if (!Array.isArray(components)) return []
-  const overrides = isRecord(base.payload.componentOverrides) ? base.payload.componentOverrides : {}
+  const overrides = mergeComponentOverrides(
+    isRecord(base.payload.componentOverrides) ? base.payload.componentOverrides : {},
+    packageOverrides,
+  )
   if (base.assetKey === '@org/ui-vue' && base.version === '0.1.0' && components.every((component) => typeof component === 'string')) {
     return components.flatMap((id) => legacyBaseComponentAiRules[id]
-      ? [{ aiRules: legacyBaseComponentAiRules[id], id, overrides: {}, version: base.version }]
+      ? [{
+          aiRules: legacyBaseComponentAiRules[id],
+          id,
+          overrides: isRecord(overrides[id]) ? overrides[id] : {},
+          version: base.version,
+        }]
       : [])
   }
   return components.flatMap((component) => {
@@ -364,6 +387,21 @@ function componentMetadata(base: LockedAsset): ComponentMetadata[] {
       version: base.version,
     }]
   })
+}
+
+function mergeComponentOverrides(
+  baseOverrides: Record<string, unknown>,
+  packageOverrides: ThemePackageComponentOverrides,
+): Record<string, Record<string, unknown>> {
+  const merged: Record<string, Record<string, unknown>> = {}
+  for (const componentId of new Set([...Object.keys(baseOverrides), ...Object.keys(packageOverrides)])) {
+    const baseFields = baseOverrides[componentId]
+    merged[componentId] = {
+      ...(isRecord(baseFields) ? baseFields : {}),
+      ...(packageOverrides[componentId] ?? {}),
+    }
+  }
+  return merged
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

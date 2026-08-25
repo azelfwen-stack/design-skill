@@ -69,7 +69,10 @@ describe('skill context API', () => {
     expect(published.statusCode).toBe(201)
   }
 
-  async function publishThemePackageProfile(server: ReturnType<typeof createServer>) {
+  async function publishThemePackageProfile(
+    server: ReturnType<typeof createServer>,
+    themePackageVersionId = 'theme-package-version:education-admin-base:0.1.0',
+  ) {
     const created = await server.inject({
       method: 'POST',
       url: '/api/v1/profiles',
@@ -81,7 +84,7 @@ describe('skill context API', () => {
       url: `/api/v1/profiles/${profileId}/draft`,
       payload: {
         revision: 1,
-        themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+        themePackageVersionId,
       },
     })
     expect(saved.statusCode).toBe(200)
@@ -91,6 +94,38 @@ describe('skill context API', () => {
       payload: { version: '0.1.0' },
     })
     expect(published.statusCode).toBe(201)
+  }
+
+  async function publishThemePackageWithTableOverride(server: ReturnType<typeof createServer>): Promise<string> {
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    expect(created.statusCode).toBe(201)
+    const { draftId } = created.json() as { draftId: string }
+    const draft = await server.inject({ method: 'GET', url: `/api/v1/theme-package-drafts/${draftId}` })
+    const { payload } = draft.json() as { payload: Record<string, unknown> }
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/theme-package-drafts/${draftId}`,
+      payload: {
+        payload: { ...payload, baseComponentOverrides: { AppTable: { rowHeight: 48 } } },
+        revision: 1,
+      },
+    })
+    expect(saved.statusCode).toBe(200)
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/drafts/${draftId}/publish`,
+      payload: { version: '0.1.1' },
+    })
+    expect(published.statusCode).toBe(201)
+    expect(published.json()).toMatchObject({
+      manifest: { baseComponentOverrides: { AppTable: { rowHeight: 48 } } },
+      themePackageVersionId: 'theme-package-version:education-admin-base:0.1.1',
+    })
+    return 'theme-package-version:education-admin-base:0.1.1'
   }
 
   async function publishV2Theme(server: ReturnType<typeof createServer>) {
@@ -253,7 +288,8 @@ describe('skill context API', () => {
 
   it('resolves a Theme package Profile to exact Skill Context and lockfile dependencies', async () => {
     const server = createTestServer()
-    await publishThemePackageProfile(server)
+    const themePackageVersionId = await publishThemePackageWithTableOverride(server)
+    await publishThemePackageProfile(server, themePackageVersionId)
 
     const context = await server.inject({
       method: 'GET',
@@ -268,22 +304,28 @@ describe('skill context API', () => {
     expect(context.statusCode).toBe(200)
     expect(context.json()).toMatchObject({
       base: { package: '@org/ui-vue', version: '0.1.0' },
+      components: expect.arrayContaining([
+        expect.objectContaining({ id: 'AppTable', overrides: { rowHeight: 48 }, version: '0.1.0' }),
+      ]),
       icons: { add: 'Plus', delete: 'Delete', edit: 'Edit' },
       patterns: [{ id: 'ListPage', version: '0.1.0' }],
       theme: {
         assetKey: 'education-admin-base',
         schemaVersion: 2,
         tokens: { schemaVersion: 2 },
-        version: '0.1.0',
+        version: '0.1.1',
       },
     })
     expect(lockfile.statusCode).toBe(200)
     expect(JSON.parse((lockfile.json() as { content: string }).content)).toMatchObject({
-      themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+      themePackageVersionId: 'theme-package-version:education-admin-base:0.1.1',
+      components: expect.arrayContaining([
+        expect.objectContaining({ id: 'AppTable', overrides: { rowHeight: 48 }, version: '0.1.0' }),
+      ]),
       assets: [
         expect.objectContaining({ assetKey: '@org/ui-vue', assetVersionId: 'asset-version:@org/ui-vue:0.1.0', version: '0.1.0' }),
         expect.objectContaining({ assetKey: 'education-icons', assetVersionId: 'asset-version:education-icons:0.1.0', version: '0.1.0' }),
-        expect.objectContaining({ assetKey: 'education-admin-base', assetVersionId: 'theme-package-version:education-admin-base:0.1.0', version: '0.1.0' }),
+        expect.objectContaining({ assetKey: 'education-admin-base', assetVersionId: 'theme-package-version:education-admin-base:0.1.1', version: '0.1.1' }),
         expect.objectContaining({ assetKey: 'ListPage', assetVersionId: 'asset-version:ListPage:0.1.0', version: '0.1.0' }),
       ],
     })
@@ -340,6 +382,21 @@ describe('skill context API', () => {
         { aiRules: [], id: 'AppQueryBar', version: '0.1.0' },
       ],
     })
+
+    const themePackageVersionId = await publishThemePackageWithTableOverride(server)
+    await publishThemePackageProfile(server, themePackageVersionId)
+    const packageContext = await server.inject({
+      method: 'GET',
+      url: '/api/v1/skill-context?designProfile=package-profile@0.1.0',
+    })
+    expect(packageContext.statusCode).toBe(200)
+    expect(packageContext.json()).toMatchObject({
+      base: { package: '@org/ui-vue', version: '0.1.0' },
+      components: expect.arrayContaining([
+        { aiRules: [], id: 'AppTable', overrides: { rowHeight: 48 }, version: '0.1.0' },
+      ]),
+    })
+
     const storedDatabase = createDatabase(databasePath)
     expect(storedDatabase.prepare('SELECT version, payload_json FROM asset_versions WHERE id = ?')
       .get('asset-version:@org/ui-vue:0.1.0')).toMatchObject({
