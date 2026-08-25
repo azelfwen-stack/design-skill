@@ -69,6 +69,44 @@ describe('skill context API', () => {
     expect(published.statusCode).toBe(201)
   }
 
+  async function publishV2Theme(server: ReturnType<typeof createServer>) {
+    const draft = await server.inject({
+      method: 'POST',
+      url: '/api/v1/assets/asset:education-light/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    expect(draft.statusCode).toBe(201)
+    const { draftId } = draft.json() as { draftId: string }
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/drafts/${draftId}`,
+      payload: {
+        payload: {
+          schemaVersion: 2,
+          tokens: {
+            color: {
+              brandPrimary: '#1677FF', success: '#67C23A', warning: '#E6A23C', danger: '#F56C6C', info: '#909399',
+              textPrimary: '#303133', textRegular: '#606266', textSecondary: '#909399', backgroundPage: '#F5F7FA',
+              backgroundSurface: '#FFFFFF', borderDefault: '#DCDFE6',
+            },
+            spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
+            radius: { sm: 4, md: 8, lg: 12 },
+            shadow: { card: 'light', raised: 'medium' },
+          },
+          components: { AppButton: { height: 36, horizontalPadding: 20, iconGap: 12 } },
+        },
+        revision: 1,
+      },
+    })
+    expect(saved.statusCode).toBe(200)
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/drafts/${draftId}/publish`,
+      payload: { version: '0.2.0' },
+    })
+    expect(published.statusCode).toBe(201)
+  }
+
   it('resolves all component metadata from the Profile-locked component package', async () => {
     const server = createTestServer()
     await publishEducationProfile(server)
@@ -98,12 +136,61 @@ describe('skill context API', () => {
       patterns: [{ id: 'ListPage', version: '0.1.0' }],
       theme: {
         assetKey: 'education-light',
+        schemaVersion: 1,
         tokens: { buttonHeight: 32, colorPrimary: '#409EFF', radius: 8 },
         version: '0.1.0',
       },
     })
     expect(response.json()).toMatchObject({ resolvedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/) })
     expect((response.json() as { components: unknown[] }).components).toHaveLength(9)
+  })
+
+  it('returns the exact locked v2 Theme payload and schema version without changing the legacy Theme', async () => {
+    const server = createTestServer()
+    await publishV2Theme(server)
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/profiles',
+      payload: { name: 'v2 教育管理后台', profileKey: 'edu-admin-v2' },
+    })
+    const { profileId } = created.json() as { profileId: string }
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/profiles/${profileId}/draft`,
+      payload: {
+        baseComponentVersionId: 'asset-version:@org/ui-vue:0.1.0',
+        iconMapVersionId: 'asset-version:education-icons:0.1.0',
+        patternVersionIds: ['asset-version:ListPage:0.1.0'],
+        revision: 1,
+        themeVersionId: 'asset-version:education-light:0.2.0',
+      },
+    })
+    expect(saved.statusCode).toBe(200)
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/profiles/${profileId}/publish`,
+      payload: { version: '0.1.0' },
+    })
+    expect(published.statusCode).toBe(201)
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/v1/skill-context?designProfile=edu-admin-v2@0.1.0',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({
+      theme: {
+        assetKey: 'education-light',
+        schemaVersion: 2,
+        tokens: {
+          schemaVersion: 2,
+          tokens: { color: { brandPrimary: '#1677FF' } },
+          components: { AppButton: { height: 36, horizontalPadding: 20, iconGap: 12 } },
+        },
+        version: '0.2.0',
+      },
+    })
   })
 
   it('keeps component overrides and metadata tied to the exact published package locked by a Profile', async () => {

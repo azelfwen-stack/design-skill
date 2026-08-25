@@ -1,5 +1,5 @@
 import type { ComponentDefinition } from '../../../../packages/contracts/src/components.js'
-import type { ThemeSchema, ThemeSectionId } from '../../../../packages/contracts/src/theme.js'
+import type { ThemePayloadV2, ThemeSchema, ThemeSectionId } from '../../../../packages/contracts/src/theme.js'
 
 export type ThemeSchemaSection = { id: ThemeSectionId } & ThemeSchema[ThemeSectionId]
 
@@ -83,7 +83,7 @@ export type SkillContextResponse = {
   icons: Record<string, unknown>
   patterns: Array<{ id: string; version: string }>
   resolvedAt: string
-  theme: { assetKey: string; tokens: Record<string, unknown>; version: string }
+  theme: { assetKey: string; schemaVersion: number; tokens: ThemePayloadV2 | Record<string, unknown>; version: string }
 }
 
 export type ProfileLockfile = {

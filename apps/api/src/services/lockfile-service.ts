@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { DesignProfileManifest } from '../../../../packages/contracts/src/profile.js'
+import type { ThemePayloadV2 } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 
 type LockedAsset = {
@@ -32,7 +33,7 @@ export type SkillContext = {
   icons: Record<string, unknown>
   patterns: Array<{ id: string; version: string }>
   resolvedAt: string
-  theme: { assetKey: string; tokens: Record<string, unknown>; version: string }
+  theme: { assetKey: string; schemaVersion: number; tokens: ThemePayloadV2 | Record<string, unknown>; version: string }
 }
 
 export type DesignProfileLockfile = {
@@ -76,7 +77,12 @@ export function resolveSkillContext(db: AssetPlatformDatabase, rawSelector: unkn
         .filter((asset) => asset.type === 'pattern')
         .map((asset) => ({ id: asset.assetKey, version: asset.version })),
       resolvedAt: publishedAt,
-      theme: { assetKey: theme.assetKey, tokens: theme.payload, version: theme.version },
+      theme: {
+        assetKey: theme.assetKey,
+        schemaVersion: themeSchemaVersion(theme.payload),
+        tokens: theme.payload,
+        version: theme.version,
+      },
     },
   }
 }
@@ -234,6 +240,10 @@ function componentMetadata(base: LockedAsset): ComponentMetadata[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function themeSchemaVersion(payload: Record<string, unknown>): number {
+  return payload.schemaVersion === 2 ? 2 : 1
 }
 
 function toIsoDate(value: string): string {

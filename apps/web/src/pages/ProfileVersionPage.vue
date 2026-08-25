@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { ThemePayloadV2 } from '../../../../packages/contracts/src/theme.js'
 import {
   createProfileLockfile,
   getProfileVersion,
@@ -24,6 +25,8 @@ const designProfile = computed(() => profile.value ? `${profile.value.profileKey
 const lockfileValue = computed(() => lockfile.value?.content ?? '')
 const contextValue = computed(() => context.value ? JSON.stringify(context.value, null, 2) : '')
 const components = computed(() => context.value?.components ?? [])
+const theme = computed(() => context.value?.theme)
+const themeV2 = computed(() => isThemePayloadV2(theme.value?.tokens) ? theme.value?.tokens : undefined)
 const activeOverrideCount = computed(() => components.value.reduce((count, component) => count + Object.keys(component.overrides).length, 0))
 let loadToken = 0
 let previewToken = 0
@@ -91,6 +94,10 @@ function downloadLockfile() {
   link.click()
   URL.revokeObjectURL(url)
 }
+
+function isThemePayloadV2(value: unknown): value is ThemePayloadV2 {
+  return Boolean(value) && typeof value === 'object' && (value as { schemaVersion?: unknown }).schemaVersion === 2
+}
 </script>
 
 <template>
@@ -106,6 +113,7 @@ function downloadLockfile() {
     <main v-else-if="profile" class="profile-version-page__content">
       <section class="profile-version-page__card"><h2>锁定资产清单</h2><dl><template v-for="asset in profile.manifest.assets" :key="asset.assetVersionId"><dt>{{ asset.assetKey }}</dt><dd>{{ asset.assetKey }}@{{ asset.version }}</dd></template><dt>发布日期</dt><dd>{{ profile.createdAt }}</dd><dt>发布人</dt><dd>demo-admin</dd></dl></section>
       <section class="profile-version-page__card"><h2>组件（只读）</h2><p class="profile-version-page__summary">共 {{ components.length }} 个组件，已启用覆写 {{ activeOverrideCount }} 项。</p><ul class="profile-version-page__components"><li v-for="component in components" :key="component.id"><span>{{ component.id }}@{{ component.version }}</span><span>{{ Object.keys(component.overrides).length }} 项覆写</span></li></ul></section>
+      <section v-if="theme" class="profile-version-page__card"><h2>主题（只读）</h2><p class="profile-version-page__summary">{{ theme.assetKey }}@{{ theme.version }} · Schema v{{ theme.schemaVersion }}</p><dl v-if="themeV2"><dt>品牌主色</dt><dd>{{ themeV2.tokens.color.brandPrimary }}</dd><dt>中圆角</dt><dd>{{ themeV2.tokens.radius.md }} px</dd><dt>AppButton 默认高度</dt><dd>{{ themeV2.components.AppButton.height }} px</dd></dl><p v-else class="profile-version-page__summary">该锁定主题使用旧版 Schema；原始主题内容保持只读兼容。</p></section>
       <section class="profile-version-page__card"><h2>Skill 调用值</h2><pre>{{ designProfile }}</pre></section>
       <section class="profile-version-page__card"><h2>design-profile.lock.json</h2><pre>{{ lockfileValue }}</pre></section>
       <section class="profile-version-page__card"><h2>Skill Context</h2><p v-if="previewError" class="profile-version-page__error">{{ previewError }}</p><pre v-else>{{ contextValue }}</pre></section>
