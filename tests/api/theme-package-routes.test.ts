@@ -218,10 +218,18 @@ describe('theme package routes', () => {
     const current = await server.inject({ method: 'GET', url: `/api/v1/theme-package-drafts/${draftId}` })
     const payload = current.json().payload as {
       baseComponentOverrides: Record<string, Record<string, string | number>>
+      theme: { components: { AppButton: { height: number } } }
     }
     const savedPayload = {
       ...payload,
       baseComponentOverrides: { AppButton: { height: 36 } },
+      theme: {
+        ...payload.theme,
+        components: {
+          ...payload.theme.components,
+          AppButton: { ...payload.theme.components.AppButton, height: 36 },
+        },
+      },
     }
 
     const saved = await server.inject({
@@ -231,6 +239,8 @@ describe('theme package routes', () => {
     })
     expect(saved.statusCode).toBe(200)
     expect(saved.json()).toMatchObject({ revision: 2, payload: savedPayload })
+    expect(saved.json().baseTheme.components.AppButton.height).toBe(32)
+    expect(saved.json().payload.theme.components.AppButton.height).toBe(36)
 
     const conflict = await server.inject({
       method: 'PATCH',

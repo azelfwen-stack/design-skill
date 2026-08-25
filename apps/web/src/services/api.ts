@@ -59,6 +59,7 @@ export type ThemePackageSummary = {
 }
 
 export type ThemePackageDraftResponse = {
+  baseTheme: ThemePayloadV2
   baseVersion: string
   dependencies: Record<'baseComponent' | 'iconMap' | 'pagePattern', ThemePackageDependency>
   draftId: string

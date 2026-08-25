@@ -101,6 +101,7 @@ describe('theme editor store', () => {
   it('loads a Theme package draft as one workspace with editable Theme and component overrides', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       baseVersion: '0.1.0',
+      baseTheme: { buttonHeight: 32, colorPrimary: '#409EFF', radius: 8 },
       dependencies: {
         baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
         iconMap: { assetKey: 'education-icons', version: '0.1.0' },
@@ -113,7 +114,7 @@ describe('theme editor store', () => {
         baseComponentOverrides: { AppButton: { height: 36 } },
         iconMap: { assetKey: 'education-icons', version: '0.1.0' },
         pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
-        theme: { buttonHeight: 32, colorPrimary: '#409EFF', radius: 8 },
+        theme: { buttonHeight: 36, colorPrimary: '#409EFF', radius: 8 },
       },
       revision: 1,
       sourceThemeKey: 'education-admin-base',
@@ -130,8 +131,10 @@ describe('theme editor store', () => {
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/theme-package-drafts/theme-package-draft%3Acopy')
     expect((editor as unknown as { isThemePackageDraft: boolean }).isThemePackageDraft).toBe(true)
     expect((editor as unknown as { themeName: string }).themeName).toBe('教研运营主题')
-    expect(editor.payload.components.AppButton.height).toBe(32)
+    expect(editor.payload.components.AppButton.height).toBe(36)
     expect(editor.componentOverrides.AppButton).toEqual({ height: 36 })
+    expect(editor.draftChangeCount).toBe(1)
+    expect(editor.hasUnsavedChanges).toBe(false)
     expect((editor as unknown as { dependencies: { iconMap: unknown; pagePattern: unknown } }).dependencies).toMatchObject({
       iconMap: { assetKey: 'education-icons', version: '0.1.0' },
       pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
@@ -142,6 +145,7 @@ describe('theme editor store', () => {
     vi.useFakeTimers()
     const packageDraft = {
       baseVersion: '0.1.0',
+      baseTheme: { buttonHeight: 32, colorPrimary: '#409EFF', radius: 8 },
       dependencies: {
         baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
         iconMap: { assetKey: 'education-icons', version: '0.1.0' },

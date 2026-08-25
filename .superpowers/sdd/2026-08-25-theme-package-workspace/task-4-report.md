@@ -2,7 +2,7 @@
 
 ## Delivered scope
 
-- Replaced the asset-type library at `#/assets` with Theme package summaries and the `全部主题`、`基础主题`、`我的主题` scopes.
+- Replaced the asset-type library at `#/assets` with Theme package summaries and the accurate `全部主题`、`基础主题` scopes; no ownership-based scope is shown because the current model has no ownership field.
 - Added continue, exact-version draft, Theme copy, and disabled version-view actions without exposing independent component, icon, or pattern asset rows.
 - Added a Theme creation dialog that defaults to `education-admin-base@0.1.0`, submits exact source version/key/name data, and surfaces client or API errors.
 - Added Theme package draft client methods and editor-store mapping for editable `payload.theme` plus `payload.baseComponentOverrides`, while preserving locked dependency references during debounced saves.
@@ -16,10 +16,13 @@
 - Page-wiring RED: 2 assertions failed because the asset page still used `listAssets` and the editor had not wired the four package sections.
 - Save regression mutation: removing the package component-edit branch made the new complete-package debounce test fail because no package PATCH occurred; restoring the branch returned the suite to GREEN.
 - Final focused GREEN: `npm test -- tests/web/theme-library.test.ts tests/web/editor.test.ts tests/web/routes.test.ts` passed with 14 tests.
+- Review-fix RED: 3 assertions failed because the UI still inferred `我的主题`, the package draft response omitted its source Theme baseline, and a reopened persisted Theme edit consequently reported 0 changes.
+- Review-fix GREEN: `npm test -- tests/web/theme-library.test.ts tests/web/editor.test.ts tests/api/theme-package-routes.test.ts` passed with 22 tests after removing the inferred scope and carrying the immutable `baseTheme` through the package draft response into the editor store.
 
 ## Verification
 
 - `npm test -- tests/web/theme-library.test.ts tests/web/editor.test.ts tests/web/routes.test.ts` — passed, 3 files and 14 tests.
+- Review-fix focused suite — passed, 3 files and 22 tests.
 - `npm test -- --maxWorkers=1 --minWorkers=1` — passed, 20 files and 161 tests.
 - `npm run typecheck` — passed.
 - `npm run build` — passed, 1667 modules transformed.
@@ -29,16 +32,18 @@
 
 ## Files
 
+- Review fix modified `apps/api/src/routes/theme-packages.ts` to return the immutable source Theme baseline.
 - Modified `apps/web/src/services/api.ts`.
 - Modified `apps/web/src/pages/AssetsPage.vue`.
 - Created `apps/web/src/pages/ThemePackageCreateDialog.vue`.
 - Modified `apps/web/src/pages/ThemeEditorPage.vue`.
 - Modified `apps/web/src/stores/editor.ts`.
-- Created `tests/web/theme-library.test.ts` and extended `tests/web/editor.test.ts`.
+- Created `tests/web/theme-library.test.ts`, extended `tests/web/editor.test.ts`, and added baseline coverage to `tests/api/theme-package-routes.test.ts`.
 
 ## Boundaries
 
-- No API route, public contract, Profile/Skill behavior, or product documentation was changed in Task 4.
+- No new API route, Profile/Skill behavior, or product documentation was changed in Task 4.
+- The review fix adds only the baseline `baseTheme` field to the existing Theme package draft response; it does not add an endpoint or permit baseline mutation.
 - Legacy component-asset drafts remain readable through their old direct editor route, but Theme package drafts never enter that old top-level component-draft branch.
 - `查看版本` remains visible but disabled because no Theme package version page exists in this scope.
 - No root `task-*-review.md` file was touched or staged.

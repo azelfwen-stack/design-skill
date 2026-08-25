@@ -12,7 +12,7 @@ import SdSideLayout from '../ui/SdSideLayout.vue'
 import SdTreeItem from '../ui/SdTreeItem.vue'
 import ThemePackageCreateDialog from './ThemePackageCreateDialog.vue'
 
-type ThemeScope = 'all' | 'base' | 'mine'
+type ThemeScope = 'all' | 'base'
 
 const themes = ref<ThemePackageSummary[]>([])
 const errorMessage = ref('')
@@ -33,8 +33,6 @@ const columns = [
   { key: 'operation', label: '操作' },
 ]
 const visibleThemes = computed(() => themes.value.filter((theme) => (
-  selectedScope.value !== 'mine' || !theme.isBase
-)).filter((theme) => (
   `${theme.name} ${theme.key}`.toLowerCase().includes(searchTerm.value.toLowerCase())
 )))
 const tableRows = computed(() => visibleThemes.value.map((theme) => ({
@@ -62,7 +60,7 @@ async function loadThemes(): Promise<void> {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    themes.value = await listThemePackages(selectedScope.value === 'base' ? 'base' : 'all')
+    themes.value = await listThemePackages(selectedScope.value)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '主题列表暂不可用。'
   } finally {
@@ -116,7 +114,6 @@ function navigateToDraft(draftId: string): void {
         <p>主题范围</p>
         <SdTreeItem :active="selectedScope === 'all'" @click="selectedScope = 'all'">全部主题</SdTreeItem>
         <SdTreeItem :active="selectedScope === 'base'" @click="selectedScope = 'base'">基础主题</SdTreeItem>
-        <SdTreeItem :active="selectedScope === 'mine'" @click="selectedScope = 'mine'">我的主题</SdTreeItem>
       </nav>
     </template>
 

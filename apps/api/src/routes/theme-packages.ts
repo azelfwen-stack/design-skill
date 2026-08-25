@@ -301,8 +301,10 @@ function findDraft(db: AssetPlatformDatabase, draftId: string): ThemePackageDraf
 }
 
 function toDraftResponse(draft: ThemePackageDraftRow) {
+  const baseManifest = JSON.parse(draft.base_manifest_json) as ThemePackageManifest
   const payload = JSON.parse(draft.payload_json) as ThemePackageDraftPayload
   return {
+    baseTheme: baseManifest.theme,
     draftId: draft.draft_id,
     themePackageId: draft.theme_package_id,
     themeKey: draft.theme_key,
