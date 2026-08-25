@@ -49,6 +49,8 @@ describe('baseline asset seed', () => {
     ]))
     expect(countPublishedVersions(db, 'education-icons')).toBe(1)
     expect(countPublishedVersions(db, 'ListPage')).toBe(1)
+    expect(db.prepare('SELECT COUNT(*) AS count FROM theme_packages WHERE theme_key = ?')
+      .get('education-admin-base')).toEqual({ count: 1 })
 
     db.close()
   })

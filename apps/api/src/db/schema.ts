@@ -52,6 +52,57 @@ export function createDatabase(filename: string): AssetPlatformDatabase {
     );
     CREATE INDEX IF NOT EXISTS asset_drafts_asset_idx ON asset_drafts(asset_id);
 
+    CREATE TABLE IF NOT EXISTS theme_packages (
+      id TEXT PRIMARY KEY,
+      theme_key TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      is_base INTEGER NOT NULL CHECK (is_base IN (0, 1)),
+      source_theme_key TEXT,
+      source_theme_version TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (
+        (is_base = 1 AND source_theme_key IS NULL AND source_theme_version IS NULL)
+        OR (is_base = 0 AND source_theme_key IS NOT NULL AND source_theme_version IS NOT NULL)
+      )
+    );
+
+    CREATE TABLE IF NOT EXISTS theme_package_versions (
+      id TEXT PRIMARY KEY,
+      theme_package_id TEXT NOT NULL REFERENCES theme_packages(id),
+      version TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published')),
+      manifest_json TEXT NOT NULL,
+      base_version_id TEXT REFERENCES theme_package_versions(id),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_by TEXT NOT NULL,
+      UNIQUE (theme_package_id, version)
+    );
+    CREATE INDEX IF NOT EXISTS theme_package_versions_package_status_idx
+      ON theme_package_versions(theme_package_id, status);
+    CREATE TRIGGER IF NOT EXISTS theme_package_versions_reject_published_update
+      BEFORE UPDATE ON theme_package_versions
+      WHEN OLD.status = 'published'
+    BEGIN
+      SELECT RAISE(ABORT, 'published theme package versions are immutable');
+    END;
+    CREATE TRIGGER IF NOT EXISTS theme_package_versions_reject_published_delete
+      BEFORE DELETE ON theme_package_versions
+      WHEN OLD.status = 'published'
+    BEGIN
+      SELECT RAISE(ABORT, 'published theme package versions are immutable');
+    END;
+
+    CREATE TABLE IF NOT EXISTS theme_package_drafts (
+      id TEXT PRIMARY KEY,
+      theme_package_id TEXT NOT NULL REFERENCES theme_packages(id),
+      base_version_id TEXT NOT NULL REFERENCES theme_package_versions(id),
+      payload_json TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_by TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS theme_package_drafts_package_idx ON theme_package_drafts(theme_package_id);
+
     CREATE TABLE IF NOT EXISTS design_profiles (
       id TEXT PRIMARY KEY,
       profile_key TEXT NOT NULL UNIQUE,

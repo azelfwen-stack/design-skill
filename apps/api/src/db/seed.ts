@@ -1,5 +1,6 @@
 import type { AssetType, PublishedAssetVersion } from '../../../../packages/contracts/src/asset.js'
 import { COMPONENT_DEFINITIONS } from '../../../../packages/contracts/src/components.js'
+import { themeDefaults } from '../../../../packages/contracts/src/theme.js'
 import type { AssetPlatformDatabase } from './schema.js'
 
 type BaselineAsset = {
@@ -72,6 +73,21 @@ export function seedAssets(db: AssetPlatformDatabase): void {
         payloadJson: JSON.stringify(asset.payload),
       })
     }
+    db.prepare(`
+      INSERT OR IGNORE INTO theme_packages
+        (id, theme_key, name, is_base, source_theme_key, source_theme_version)
+      VALUES ('theme-package:education-admin-base', 'education-admin-base', '教育管理基础主题', 1, NULL, NULL)
+    `).run()
+    db.prepare(`
+      INSERT OR IGNORE INTO theme_package_versions
+        (id, theme_package_id, version, status, manifest_json, base_version_id, created_by)
+      VALUES ('theme-package-version:education-admin-base:0.1.0', 'theme-package:education-admin-base', '0.1.0', 'published', ?, NULL, 'system')
+    `).run(JSON.stringify({
+      baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+      iconMap: { assetKey: 'education-icons', version: '0.1.0' },
+      pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
+      theme: themeDefaults,
+    }))
   })
   seed()
 }
