@@ -68,7 +68,7 @@ describe('theme token fixture', () => {
     const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
     const html = await renderFixture('spacing', ['AppButton'])
 
-    expect(source).toContain('.theme-token-fixture__regular-action { display: inline-flex; gap: var(--theme-spacing-sm, var(--space-2)); }')
+    expect(effectiveRegularActionGap(source)).toBe('var(--theme-spacing-sm, var(--space-2))')
     expect(html).toMatch(/class="theme-token-fixture__regular-action"[^>]*><button/)
     expect(html).toMatch(/上一步[\s\S]*?<\/button><button[\s\S]*?下一步/)
   })
@@ -113,4 +113,82 @@ function alternateTheme(): ThemePayloadV2 {
       spacing: { ...themeDefaults.tokens.spacing, md: 16 },
     },
   }
+}
+
+function effectiveRegularActionGap(source: string): string | undefined {
+  const candidates = [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .flatMap(([, selectors, declarations], order) => selectors.split(',').map((selector) => ({
+      declarations,
+      order,
+      selector: selector.trim(),
+    })))
+    .filter(({ selector }) => selectorMatchesRegularAction(selector))
+    .flatMap(({ declarations, order, selector }) => {
+      const gap = declarations.match(/(?:^|;)\s*gap:\s*([^;]+);/)?.[1]?.trim()
+      return gap ? [{ gap, order, specificity: selectorSpecificity(selector) }] : []
+    })
+    .sort((left, right) => compareSpecificity(left.specificity, right.specificity) || left.order - right.order)
+
+  return candidates.at(-1)?.gap
+}
+
+function selectorMatchesRegularAction(selector: string): boolean {
+  const tokens = selector.replace(/\s*>\s*/g, ' > ').trim().split(/\s+/)
+  const nodes = [
+    { classes: ['theme-token-fixture__regular-action'], tag: 'span' },
+    { classes: [], tag: 'article' },
+    { classes: ['theme-token-fixture__spacing'], tag: 'div' },
+    { classes: ['theme-token-fixture', 'theme-token-fixture--spacing'], tag: 'section' },
+  ]
+
+  return matchesSelectorFromRight(tokens, nodes, tokens.length - 1, 0)
+}
+
+function matchesSelectorFromRight(
+  tokens: string[],
+  nodes: Array<{ classes: string[]; tag: string }>,
+  tokenIndex: number,
+  nodeIndex: number,
+): boolean {
+  if (!matchesSimpleSelector(tokens[tokenIndex], nodes[nodeIndex])) return false
+  if (tokenIndex === 0) return true
+
+  const directParent = tokens[tokenIndex - 1] === '>'
+  const previousTokenIndex = tokenIndex - (directParent ? 2 : 1)
+  if (previousTokenIndex < 0) return true
+
+  if (directParent) {
+    return nodeIndex + 1 < nodes.length
+      && matchesSelectorFromRight(tokens, nodes, previousTokenIndex, nodeIndex + 1)
+  }
+
+  return nodes.slice(nodeIndex + 1).some((_, ancestorOffset) => matchesSelectorFromRight(
+    tokens,
+    nodes,
+    previousTokenIndex,
+    nodeIndex + ancestorOffset + 1,
+  ))
+}
+
+function matchesSimpleSelector(selector: string, node: { classes: string[]; tag: string }): boolean {
+  const negated = [...selector.matchAll(/:not\(([^)]+)\)/g)].map(([, value]) => value)
+  const withoutNegated = selector.replace(/:not\([^)]+\)/g, '')
+  const tag = withoutNegated.match(/^[a-z][\w-]*/i)?.[0]
+  const classes = withoutNegated.match(/\.[\w-]+/g)?.map((value) => value.slice(1)) ?? []
+
+  return (!tag || tag === node.tag)
+    && classes.every((value) => node.classes.includes(value))
+    && negated.every((value) => !matchesSimpleSelector(value, node))
+}
+
+function selectorSpecificity(selector: string): [number, number, number] {
+  const withoutNot = selector.replace(/:not\(([^)]+)\)/g, ' $1 ')
+  const ids = (withoutNot.match(/#[\w-]+/g) ?? []).length
+  const classes = (withoutNot.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) ?? []).length
+  const types = (withoutNot.match(/(^|[\s>+~])([a-z][\w-]*)/gi) ?? []).length
+  return [ids, classes, types]
+}
+
+function compareSpecificity(left: [number, number, number], right: [number, number, number]): number {
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2]
 }

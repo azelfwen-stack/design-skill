@@ -78,7 +78,7 @@ const rows = [
 .theme-token-fixture__success-action { --sd-button-primary-color: var(--theme-color-success); }
 .theme-token-fixture__warning-select { --sd-select-border-color: var(--theme-color-warning); display: block; }
 .theme-token-fixture__compact-action { --sd-button-icon-gap: var(--theme-spacing-xs); }
-.theme-token-fixture__regular-action { display: inline-flex; gap: var(--theme-spacing-sm, var(--space-2)); }
+.theme-token-fixture__spacing article > .theme-token-fixture__regular-action { display: inline-flex; gap: var(--theme-spacing-sm, var(--space-2)); }
 .theme-token-fixture__small-radius { --sd-button-radius: var(--theme-radius-sm); }
 .theme-token-fixture__large-radius { --sd-dialog-radius: var(--theme-radius-lg); display: block; }
 @media (max-width: 760px) { .theme-token-fixture__grid { grid-template-columns: 1fr; } .theme-token-fixture__grid article:last-child { grid-column: auto; } }
