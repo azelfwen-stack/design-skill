@@ -52,6 +52,19 @@ describe('theme token fixture', () => {
     expect(source).toContain('--sd-dialog-radius: var(--theme-radius-lg)')
   })
 
+  it('renders visible real-wrapper consumers for the remaining editable color and spacing Tokens', async () => {
+    const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
+    const html = await renderFixture('spacing', ['AppButton', 'AppInput', 'AppSelect', 'AppTable', 'AppDialog'])
+
+    expect(source).toContain('<AppButton type="primary" disabled>信息</AppButton>')
+    expect(source).toContain('<AppInput model-value="" placeholder="辅助文本 Token" />')
+    expect(source).toContain('--sd-button-icon-gap: var(--theme-spacing-sm)')
+    expect(source).toContain('<AppSelect open model-value="course" :options="options" />')
+    expect(html).toContain('app-dialog--preview')
+    expect(html).toContain('教育管理主题')
+    expect(html).toContain('组件资产包')
+  })
+
   it.each([
     ['spacing', 'AppTable'],
     ['shape', 'AppDialog'],

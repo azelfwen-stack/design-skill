@@ -59,3 +59,26 @@ Review-fix verification:
 - Focused GREEN: 4 files, 82 tests passed.
 - Full regression: 16 files, 130 tests passed.
 - `npm run typecheck` and `npm run build` passed; build used the known Vite sandbox exception and retained only the existing third-party annotation notices.
+
+## Final remediation — visible token consumers
+
+The post-review code audit found that the fixture still did not make all editable Tokens visibly active in the matching section. This narrowly updates the fixture only; no wrapper API, CSS precedence, Schema, or editor behavior changed.
+
+### RED
+
+- Added `renders visible real-wrapper consumers for the remaining editable color and spacing Tokens` to `tests/web/theme-token-fixture.test.ts`.
+- Ran `npm test -- tests/web/theme-token-fixture.test.ts` and observed the expected failure because the colors fixture did not render the disabled information Button consumer.
+
+### GREEN
+
+- Colors now render a disabled AppButton for `info` and an empty AppInput with a visible placeholder for `textSecondary`; existing Button/Input/Select/Table/Dialog states cover the other color consumers.
+- Spacing now renders `xs` and `sm` through real AppButton consumers, an open non-teleported AppSelect for `xl`, non-empty AppTable rows for `md`, and a local AppDialog for `lg`.
+- The shape fixture opens its existing Element Plus Select so its raised-shadow option list is active, and the component-default Button has two visible child elements so `iconGap` is observable.
+
+### Verification
+
+- Focused: `npm test -- tests/web/theme-token-fixture.test.ts tests/web/component-fidelity.test.ts tests/web/component-fixtures.test.ts` → 3 files, 79 tests passed.
+- Full: `npm test` → 16 files, 131 tests passed. The existing Vite WebSocket port `24678` collision warning remained non-fatal.
+- `npm run typecheck` → passed.
+- `npm run build` → passed after the required Vite sandbox traversal exception; only the existing third-party `@vueuse/core` annotation notices remained.
+- Browser automation was not used because this remediation did not include browser-control authorization. The required preview-state behavior is covered by SSR fixture tests and source-level wrapper-consumer checks.
