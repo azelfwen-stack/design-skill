@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { DesignProfileManifest } from '../../../../packages/contracts/src/profile.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
-import { resolveProfileManifest, type ProfileAssetSelection } from '../services/profile-resolver.js'
+import {
+  resolveProfileManifest,
+  type ProfileAssetSelection,
+  type ProfileSelection,
+  type ProfileThemePackageSelection,
+} from '../services/profile-resolver.js'
 
 type ProfileRow = { id: string; name: string; profile_key: string }
 type ProfileDraftRow = { manifest_json: string; revision: number; updated_at: string }
@@ -67,18 +72,17 @@ export function registerProfileRoutes(server: FastifyInstance, db: AssetPlatform
   server.patch('/api/v1/profiles/:profileId/draft', (request, reply) => {
     const profile = findProfile(db, (request.params as { profileId: string }).profileId)
     if (!profile) return reply.code(404).send({ code: 'PROFILE_NOT_FOUND', message: 'Profile not found.' })
-    const body = (request.body ?? {}) as Partial<ProfileAssetSelection> & { revision?: unknown }
-    const revision = body.revision
-    if (typeof revision !== 'number' || !Number.isInteger(revision) || !isSelection(body)) {
+    const parsed = parseSelection(request.body)
+    if (!parsed) {
       return reply.code(422).send({ code: 'PROFILE_DRAFT_INVALID', message: 'A complete Profile asset selection and revision are required.' })
     }
-    const resolution = resolveProfileManifest(db, body)
+    const resolution = resolveProfileManifest(db, parsed.selection)
     if (!resolution.valid) return reply.code(422).send(resolution.error)
     const updated = db.prepare(`
       UPDATE design_profile_drafts
       SET manifest_json = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP, updated_by = ?
       WHERE profile_id = ? AND revision = ?
-    `).run(JSON.stringify(resolution.manifest), actorId(request.headers['x-actor-id']), profile.id, revision)
+    `).run(JSON.stringify(resolution.manifest), actorId(request.headers['x-actor-id']), profile.id, parsed.revision)
     if (updated.changes === 0) {
       const draft = findDraft(db, profile.id)!
       return reply.code(409).send({
@@ -186,13 +190,41 @@ function versionResponse(row: ProfileVersionRow) {
   }
 }
 
-function isSelection(body: Partial<ProfileAssetSelection>): body is ProfileAssetSelection {
-  return typeof body.baseComponentVersionId === 'string'
-    && typeof body.iconMapVersionId === 'string'
-    && typeof body.themeVersionId === 'string'
-    && Array.isArray(body.patternVersionIds)
-    && body.patternVersionIds.length > 0
-    && body.patternVersionIds.every((id) => typeof id === 'string')
+function parseSelection(body: unknown): { revision: number; selection: ProfileSelection } | undefined {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return undefined
+  const values = body as Record<string, unknown>
+  if (typeof values.revision !== 'number' || !Number.isInteger(values.revision)) return undefined
+
+  if (hasExactFields(values, ['revision', 'themePackageVersionId'])) {
+    if (typeof values.themePackageVersionId !== 'string') return undefined
+    const selection: ProfileThemePackageSelection = { themePackageVersionId: values.themePackageVersionId }
+    return { revision: values.revision, selection }
+  }
+  if (!hasExactFields(values, [
+    'baseComponentVersionId',
+    'iconMapVersionId',
+    'patternVersionIds',
+    'revision',
+    'themeVersionId',
+  ])) return undefined
+  if (typeof values.baseComponentVersionId !== 'string'
+    || typeof values.iconMapVersionId !== 'string'
+    || typeof values.themeVersionId !== 'string'
+    || !Array.isArray(values.patternVersionIds)
+    || values.patternVersionIds.length === 0
+    || !values.patternVersionIds.every((id) => typeof id === 'string')) return undefined
+  const selection: ProfileAssetSelection = {
+    baseComponentVersionId: values.baseComponentVersionId,
+    iconMapVersionId: values.iconMapVersionId,
+    patternVersionIds: values.patternVersionIds as string[],
+    themeVersionId: values.themeVersionId,
+  }
+  return { revision: values.revision, selection }
+}
+
+function hasExactFields(body: Record<string, unknown>, fields: readonly string[]): boolean {
+  return Object.keys(body).length === fields.length
+    && fields.every((field) => Object.prototype.hasOwnProperty.call(body, field))
 }
 
 function isVersion(version: string): boolean {

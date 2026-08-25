@@ -69,6 +69,30 @@ describe('skill context API', () => {
     expect(published.statusCode).toBe(201)
   }
 
+  async function publishThemePackageProfile(server: ReturnType<typeof createServer>) {
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/profiles',
+      payload: { name: '主题组合包 Profile', profileKey: 'package-profile' },
+    })
+    const { profileId } = created.json() as { profileId: string }
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/profiles/${profileId}/draft`,
+      payload: {
+        revision: 1,
+        themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+      },
+    })
+    expect(saved.statusCode).toBe(200)
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/profiles/${profileId}/publish`,
+      payload: { version: '0.1.0' },
+    })
+    expect(published.statusCode).toBe(201)
+  }
+
   async function publishV2Theme(server: ReturnType<typeof createServer>) {
     const draft = await server.inject({
       method: 'POST',
@@ -224,6 +248,44 @@ describe('skill context API', () => {
         { aiRules: [], id: 'AppTable', overrides: { rowHeight: 48 }, version: '0.1.1' },
         { aiRules: [], id: 'AppTag', overrides: {}, version: '0.1.1' },
       ]),
+    })
+  })
+
+  it('resolves a Theme package Profile to exact Skill Context and lockfile dependencies', async () => {
+    const server = createTestServer()
+    await publishThemePackageProfile(server)
+
+    const context = await server.inject({
+      method: 'GET',
+      url: '/api/v1/skill-context?designProfile=package-profile@0.1.0',
+    })
+    const lockfile = await server.inject({
+      method: 'POST',
+      url: '/api/v1/skill-context/lockfile',
+      payload: { designProfile: 'package-profile@0.1.0' },
+    })
+
+    expect(context.statusCode).toBe(200)
+    expect(context.json()).toMatchObject({
+      base: { package: '@org/ui-vue', version: '0.1.0' },
+      icons: { add: 'Plus', delete: 'Delete', edit: 'Edit' },
+      patterns: [{ id: 'ListPage', version: '0.1.0' }],
+      theme: {
+        assetKey: 'education-admin-base',
+        schemaVersion: 2,
+        tokens: { schemaVersion: 2 },
+        version: '0.1.0',
+      },
+    })
+    expect(lockfile.statusCode).toBe(200)
+    expect(JSON.parse((lockfile.json() as { content: string }).content)).toMatchObject({
+      themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+      assets: [
+        expect.objectContaining({ assetKey: '@org/ui-vue', assetVersionId: 'asset-version:@org/ui-vue:0.1.0', version: '0.1.0' }),
+        expect.objectContaining({ assetKey: 'education-icons', assetVersionId: 'asset-version:education-icons:0.1.0', version: '0.1.0' }),
+        expect.objectContaining({ assetKey: 'education-admin-base', assetVersionId: 'theme-package-version:education-admin-base:0.1.0', version: '0.1.0' }),
+        expect.objectContaining({ assetKey: 'ListPage', assetVersionId: 'asset-version:ListPage:0.1.0', version: '0.1.0' }),
+      ],
     })
   })
 

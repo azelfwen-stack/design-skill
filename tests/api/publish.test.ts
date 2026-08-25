@@ -4,6 +4,7 @@ import { createDatabase, type AssetPlatformDatabase } from '../../apps/api/src/d
 import { seedAssets } from '../../apps/api/src/db/seed.js'
 import { registerAssetRoutes } from '../../apps/api/src/routes/assets.js'
 import { registerDraftRoutes } from '../../apps/api/src/routes/drafts.js'
+import { registerThemePackageRoutes } from '../../apps/api/src/routes/theme-packages.js'
 
 const completeThemePayload = {
   schemaVersion: 2,
@@ -33,6 +34,7 @@ describe('theme draft publishing API', () => {
     const server = Fastify()
     registerAssetRoutes(server, db)
     registerDraftRoutes(server, db)
+    registerThemePackageRoutes(server, db)
     server.addHook('onClose', () => db.close())
     const testServer = { db, server }
     servers.push(testServer)
@@ -160,5 +162,116 @@ describe('theme draft publishing API', () => {
     expect(db.prepare(`SELECT action, target_type, target_id FROM audit_logs`).all()).toEqual([
       { action: 'asset_version.published', target_type: 'asset_version', target_id: 'asset-version:education-light:0.1.1' },
     ])
+  })
+
+  it('publishes an immutable Theme package manifest without changing its locked dependencies or old snapshot', async () => {
+    const { db, server } = createTestServer()
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    const { draftId } = created.json() as { draftId: string }
+    const draft = await server.inject({ method: 'GET', url: `/api/v1/theme-package-drafts/${draftId}` })
+    const payload = (draft.json() as { payload: Record<string, unknown> }).payload
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/theme-package-drafts/${draftId}`,
+      payload: {
+        revision: 1,
+        payload: {
+          ...payload,
+          baseComponentOverrides: { AppTable: { rowHeight: 48 } },
+          theme: completeThemePayload,
+        },
+      },
+    })
+    expect(saved.statusCode).toBe(200)
+
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/drafts/${draftId}/publish`,
+      payload: { version: '0.1.1' },
+    })
+
+    expect(published.statusCode).toBe(201)
+    expect(published.json()).toEqual({
+      manifest: {
+        baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+        iconMap: { assetKey: 'education-icons', version: '0.1.0' },
+        pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
+        theme: completeThemePayload,
+      },
+      themeKey: 'education-admin-base',
+      themePackageId: 'theme-package:education-admin-base',
+      themePackageVersionId: 'theme-package-version:education-admin-base:0.1.1',
+      version: '0.1.1',
+    })
+    const versions = db.prepare(`
+      SELECT id, manifest_json, version FROM theme_package_versions
+      WHERE theme_package_id = 'theme-package:education-admin-base'
+      ORDER BY version
+    `).all() as Array<{ id: string; manifest_json: string; version: string }>
+    expect(versions).toHaveLength(2)
+    expect(JSON.parse(versions[0].manifest_json)).toMatchObject({
+      baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+      iconMap: { assetKey: 'education-icons', version: '0.1.0' },
+      pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
+    })
+    expect(JSON.parse(versions[1].manifest_json)).toEqual((published.json() as { manifest: unknown }).manifest)
+    expect(() => db.prepare('UPDATE theme_package_versions SET manifest_json = ? WHERE id = ?').run(
+      '{}',
+      'theme-package-version:education-admin-base:0.1.1',
+    )).toThrow('published theme package versions are immutable')
+    expect(db.prepare(`
+      SELECT action, target_type, target_id FROM audit_logs
+      WHERE target_type = 'theme_package_version'
+    `).all()).toEqual([{
+      action: 'theme_package_version.published',
+      target_type: 'theme_package_version',
+      target_id: 'theme-package-version:education-admin-base:0.1.1',
+    }])
+
+    const duplicate = await server.inject({
+      method: 'POST',
+      url: `/api/v1/drafts/${draftId}/publish`,
+      payload: { version: '0.1.1' },
+    })
+    expect(duplicate.statusCode).toBe(409)
+    expect(duplicate.json()).toMatchObject({
+      code: 'VERSION_NOT_GREATER',
+      details: { latestVersion: '0.1.1' },
+    })
+  })
+
+  it('rejects a Theme package draft whose editable payload is not exact', async () => {
+    const { db, server } = createTestServer()
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    const { draftId } = created.json() as { draftId: string }
+    const row = db.prepare('SELECT payload_json FROM theme_package_drafts WHERE id = ?').get(draftId) as { payload_json: string }
+    db.prepare('UPDATE theme_package_drafts SET payload_json = ? WHERE id = ?').run(
+      JSON.stringify({ ...JSON.parse(row.payload_json) as Record<string, unknown>, unsupported: true }),
+      draftId,
+    )
+
+    const response = await server.inject({
+      method: 'POST',
+      url: `/api/v1/drafts/${draftId}/publish`,
+      payload: { version: '0.1.1' },
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({
+      code: 'DRAFT_PAYLOAD_INVALID',
+      details: { fields: { unsupported: expect.any(String) } },
+    })
+    expect(db.prepare(`
+      SELECT COUNT(*) AS count FROM theme_package_versions
+      WHERE theme_package_id = 'theme-package:education-admin-base'
+    `).get()).toEqual({ count: 1 })
   })
 })

@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { DesignProfileManifest } from '../../../../packages/contracts/src/profile.js'
 import type { ThemePayloadV2 } from '../../../../packages/contracts/src/theme.js'
+import {
+  type ThemePackageDependency,
+  type ThemePackageManifest,
+  validateThemePackageManifest,
+} from '../../../../packages/contracts/src/theme-package.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 
 type LockedAsset = {
@@ -25,6 +30,22 @@ type ProfileVersionRow = {
   version: string
 }
 
+type ResolvableProfileManifest = DesignProfileManifest & {
+  themePackageVersionId?: string
+}
+
+type ThemePackageVersionRow = {
+  id: string
+  manifest_json: string
+  theme_key: string
+  version: string
+}
+
+type ResolvedProfileLock = {
+  assets: LockedAsset[]
+  themePackageVersionId?: string
+}
+
 export type SkillContext = {
   aiRules: string[]
   base: { package: string; version: string }
@@ -43,6 +64,7 @@ export type DesignProfileLockfile = {
   designProfile: string
   generatedAt: string
   schemaVersion: 1
+  themePackageVersionId?: string
 }
 
 export type ComponentMetadata = {
@@ -103,6 +125,9 @@ export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: un
     designProfile: resolved.value.designProfile,
     generatedAt: resolved.value.publishedAt,
     schemaVersion: 1 as const,
+    ...(resolved.value.themePackageVersionId
+      ? { themePackageVersionId: resolved.value.themePackageVersionId }
+      : {}),
   }
   const content: DesignProfileLockfile = { ...lockfile, contentHash: hash(lockfile) }
   return {
@@ -116,7 +141,7 @@ export function createProfileLockfile(db: AssetPlatformDatabase, rawSelector: un
 function resolveLockedProfile(
   db: AssetPlatformDatabase,
   rawSelector: unknown,
-): Resolution<{ assets: LockedAsset[]; designProfile: string; publishedAt: string }> {
+): Resolution<{ assets: LockedAsset[]; designProfile: string; publishedAt: string; themePackageVersionId?: string }> {
   const selector = parseSelector(rawSelector)
   if ('error' in selector) return selector
   const row = db.prepare(`
@@ -136,15 +161,18 @@ function resolveLockedProfile(
   if (!manifest) {
     return { error: { code: 'PROFILE_LOCK_INVALID', message: 'Published Profile manifest is invalid.', statusCode: 409 } }
   }
-  const assets = manifest.assets.map((lock) => getLockedAsset(db, lock))
-  if (assets.some((asset) => !asset) || !hasRequiredAssets(assets as LockedAsset[])) {
+  const locked = manifest.themePackageVersionId
+    ? resolveThemePackageLock(db, manifest, manifest.themePackageVersionId)
+    : resolveLegacyLock(db, manifest)
+  if (!locked) {
     return { error: { code: 'PROFILE_LOCK_INVALID', message: 'Published Profile must reference exact required asset versions.', statusCode: 409 } }
   }
   return {
     value: {
-      assets: assets as LockedAsset[],
+      assets: locked.assets,
       designProfile: `${row.profile_key}@${row.version}`,
       publishedAt: toIsoDate(row.created_at),
+      ...(locked.themePackageVersionId ? { themePackageVersionId: locked.themePackageVersionId } : {}),
     },
   }
 }
@@ -164,13 +192,113 @@ function selectorFailure(): ResolutionFailure {
   }
 }
 
-function parseManifest(value: string): DesignProfileManifest | undefined {
+function parseManifest(value: string): ResolvableProfileManifest | undefined {
   try {
-    const manifest = JSON.parse(value) as DesignProfileManifest
-    return Array.isArray(manifest.assets) ? manifest : undefined
+    const manifest = JSON.parse(value) as ResolvableProfileManifest
+    return Array.isArray(manifest.assets)
+      && (manifest.themePackageVersionId === undefined || typeof manifest.themePackageVersionId === 'string')
+      ? manifest
+      : undefined
   } catch {
     return undefined
   }
+}
+
+function resolveLegacyLock(
+  db: AssetPlatformDatabase,
+  manifest: DesignProfileManifest,
+): ResolvedProfileLock | undefined {
+  const assets = manifest.assets.map((lock) => getLockedAsset(db, lock))
+  if (assets.some((asset) => !asset) || !hasRequiredAssets(assets as LockedAsset[])) return undefined
+  return { assets: assets as LockedAsset[] }
+}
+
+function resolveThemePackageLock(
+  db: AssetPlatformDatabase,
+  profileManifest: ResolvableProfileManifest,
+  themePackageVersionId: string,
+): ResolvedProfileLock | undefined {
+  const row = db.prepare(`
+    SELECT theme_package_versions.id, theme_package_versions.version,
+      theme_package_versions.manifest_json, theme_packages.theme_key
+    FROM theme_package_versions
+    JOIN theme_packages ON theme_packages.id = theme_package_versions.theme_package_id
+    WHERE theme_package_versions.id = ? AND theme_package_versions.status = 'published'
+  `).get(themePackageVersionId) as ThemePackageVersionRow | undefined
+  if (!row) return undefined
+  const packageManifest = parseThemePackageManifest(row.manifest_json)
+  if (!packageManifest) return undefined
+
+  const dependencies = [
+    getLockedDependency(db, packageManifest.baseComponent, 'base_component'),
+    getLockedDependency(db, packageManifest.iconMap, 'icon_map'),
+    getLockedDependency(db, packageManifest.pagePattern, 'pattern'),
+  ]
+  if (dependencies.some((asset) => !asset)) return undefined
+  const [base, icons, pattern] = dependencies as LockedAsset[]
+  if (base.assetKey !== '@org/ui-vue' || !matchesProfileLocks(profileManifest, [base, icons, pattern])) return undefined
+
+  const theme: LockedAsset = {
+    assetKey: row.theme_key,
+    assetVersionId: row.id,
+    payload: packageManifest.theme,
+    type: 'theme',
+    version: row.version,
+  }
+  return {
+    assets: [base, icons, theme, pattern],
+    themePackageVersionId: row.id,
+  }
+}
+
+function parseThemePackageManifest(value: string): ThemePackageManifest | undefined {
+  try {
+    const manifest = JSON.parse(value) as unknown
+    return validateThemePackageManifest(manifest).valid ? manifest as ThemePackageManifest : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function getLockedDependency(
+  db: AssetPlatformDatabase,
+  dependency: ThemePackageDependency,
+  type: LockedAsset['type'],
+): LockedAsset | undefined {
+  const row = db.prepare(`
+    SELECT assets.asset_key, assets.type, asset_versions.id, asset_versions.version, asset_versions.payload_json
+    FROM asset_versions
+    JOIN assets ON assets.id = asset_versions.asset_id
+    WHERE assets.asset_key = ? AND asset_versions.version = ?
+      AND assets.type = ? AND asset_versions.status = 'published'
+  `).get(dependency.assetKey, dependency.version, type) as {
+    asset_key: string
+    id: string
+    payload_json: string
+    type: LockedAsset['type']
+    version: string
+  } | undefined
+  if (!row) return undefined
+  try {
+    return {
+      assetKey: row.asset_key,
+      assetVersionId: row.id,
+      payload: JSON.parse(row.payload_json) as Record<string, unknown>,
+      type: row.type,
+      version: row.version,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+function matchesProfileLocks(manifest: DesignProfileManifest, dependencies: LockedAsset[]): boolean {
+  return manifest.assets.length === dependencies.length
+    && dependencies.every((dependency) => manifest.assets.some((lock) => (
+      lock.assetKey === dependency.assetKey
+      && lock.assetVersionId === dependency.assetVersionId
+      && lock.version === dependency.version
+    )))
 }
 
 function getLockedAsset(

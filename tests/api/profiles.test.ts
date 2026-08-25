@@ -115,6 +115,104 @@ describe('design profile API', () => {
     expect(detail.json()).toMatchObject({ profileKey: 'edu-admin', version: '0.1.0', status: 'published' })
   })
 
+  it('locks one exact published Theme package version and its underlying assets in a Profile', async () => {
+    const server = createTestServer()
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/profiles',
+      payload: { name: '主题组合包 Profile', profileKey: 'package-profile' },
+    })
+    const { profileId } = created.json() as { profileId: string }
+
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/profiles/${profileId}/draft`,
+      payload: {
+        revision: 1,
+        themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+      },
+    })
+
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json()).toMatchObject({
+      manifest: {
+        themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+        assets: [
+          { assetKey: '@org/ui-vue', assetVersionId: 'asset-version:@org/ui-vue:0.1.0', version: '0.1.0' },
+          { assetKey: 'education-icons', assetVersionId: 'asset-version:education-icons:0.1.0', version: '0.1.0' },
+          { assetKey: 'ListPage', assetVersionId: 'asset-version:ListPage:0.1.0', version: '0.1.0' },
+        ],
+      },
+      revision: 2,
+    })
+
+    const published = await server.inject({
+      method: 'POST',
+      url: `/api/v1/profiles/${profileId}/publish`,
+      payload: { version: '0.1.0' },
+    })
+    const detail = await server.inject({ method: 'GET', url: '/api/v1/profiles/package-profile/versions/0.1.0' })
+
+    expect(published.statusCode).toBe(201)
+    expect(detail.statusCode).toBe(200)
+    expect((detail.json() as { manifest: unknown }).manifest).toEqual((saved.json() as { manifest: unknown }).manifest)
+  })
+
+  it('rejects mixed, missing, extra, latest, draft, and unknown Theme package selections', async () => {
+    const server = createTestServer()
+    const created = await server.inject({
+      method: 'POST',
+      url: '/api/v1/profiles',
+      payload: { name: '严格选择 Profile', profileKey: 'strict-profile' },
+    })
+    const { profileId } = created.json() as { profileId: string }
+    const draft = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/drafts',
+      payload: { baseVersion: '0.1.0' },
+    })
+    const { draftId } = draft.json() as { draftId: string }
+    const requests = [
+      {
+        revision: 1,
+        themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0',
+        baseComponentVersionId: 'asset-version:@org/ui-vue:0.1.0',
+        iconMapVersionId: 'asset-version:education-icons:0.1.0',
+        patternVersionIds: ['asset-version:ListPage:0.1.0'],
+        themeVersionId: 'asset-version:education-light:0.1.0',
+      },
+      { revision: 1 },
+      { revision: 1, themePackageVersionId: 'theme-package-version:education-admin-base:0.1.0', extra: true },
+      {
+        baseComponentVersionId: 'asset-version:@org/ui-vue:0.1.0',
+        iconMapVersionId: 'asset-version:education-icons:0.1.0',
+        patternVersionIds: ['asset-version:ListPage:0.1.0'],
+        revision: 1,
+        themeVersionId: 'asset-version:education-light:0.1.0',
+        extra: true,
+      },
+    ]
+    for (const payload of requests) {
+      const response = await server.inject({
+        method: 'PATCH',
+        url: `/api/v1/profiles/${profileId}/draft`,
+        payload,
+      })
+      expect(response.statusCode).toBe(422)
+      expect(response.json()).toMatchObject({ code: 'PROFILE_DRAFT_INVALID' })
+    }
+
+    for (const themePackageVersionId of ['latest', draftId, 'theme-package-version:education-admin-base:9.9.9']) {
+      const response = await server.inject({
+        method: 'PATCH',
+        url: `/api/v1/profiles/${profileId}/draft`,
+        payload: { revision: 1, themePackageVersionId },
+      })
+      expect(response.statusCode).toBe(422)
+      expect(response.json()).toMatchObject({ code: 'THEME_PACKAGE_VERSION_NOT_PUBLISHED' })
+    }
+  })
+
   it('rejects draft and missing asset versions when selecting a profile draft', async () => {
     const server = createTestServer()
     const created = await server.inject({

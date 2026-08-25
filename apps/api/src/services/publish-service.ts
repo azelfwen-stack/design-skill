@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { validateComponentPackagePayload } from '../../../../packages/contracts/src/components.js'
 import { validateThemePayload } from '../../../../packages/contracts/src/theme.js'
+import {
+  type ThemePackageDraftPayload,
+  type ThemePackageManifest,
+  validateThemePackageDraftPayload,
+} from '../../../../packages/contracts/src/theme-package.js'
 import type { AssetPlatformDatabase } from '../db/schema.js'
 
-type DraftForPublish = {
+type AssetDraftForPublish = {
   asset_id: string
   asset_key: string
   asset_type: string
@@ -12,6 +17,20 @@ type DraftForPublish = {
   draft_id: string
   payload_json: string
 }
+
+type ThemePackageDraftForPublish = {
+  base_manifest_json: string
+  base_version: string
+  base_version_id: string
+  draft_id: string
+  payload_json: string
+  theme_key: string
+  theme_package_id: string
+}
+
+type DraftForPublish =
+  | { kind: 'asset'; value: AssetDraftForPublish }
+  | { kind: 'theme_package'; value: ThemePackageDraftForPublish }
 
 type PublishedVersion = { version: string }
 
@@ -23,8 +42,12 @@ type PublishFailure = {
 }
 
 type PublishSuccess = {
-  assetId: string
-  assetKey: string
+  assetId?: string
+  assetKey?: string
+  manifest?: ThemePackageManifest
+  themeKey?: string
+  themePackageId?: string
+  themePackageVersionId?: string
   version: string
 }
 
@@ -68,7 +91,9 @@ export function publishDraft(
       }
     }
 
-    const highestPublished = getHighestPublishedVersion(db, draft.asset_id)
+    const highestPublished = draft.kind === 'asset'
+      ? getHighestPublishedAssetVersion(db, draft.value.asset_id)
+      : getHighestPublishedThemePackageVersion(db, draft.value.theme_package_id)
     if (highestPublished && compareThemeVersions(version, highestPublished.version) <= 0) {
       return {
         error: {
@@ -80,33 +105,16 @@ export function publishDraft(
       }
     }
 
-    const versionId = `asset-version:${draft.asset_key}:${version}`
-    db.prepare(`
-      INSERT INTO asset_versions
-        (id, asset_id, version, status, payload_json, base_version_id, created_by)
-      VALUES (?, ?, ?, 'published', ?, ?, ?)
-    `).run(versionId, draft.asset_id, version, draft.payload_json, draft.base_version_id, actorId)
-
-    db.prepare(`
-      INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, detail_json)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(
-      `audit:${randomUUID()}`,
-      actorId,
-      'asset_version.published',
-      'asset_version',
-      versionId,
-      JSON.stringify({ assetId: draft.asset_id, baseVersion: draft.base_version, version }),
-    )
-
-    return { published: { assetId: draft.asset_id, assetKey: draft.asset_key, version } }
+    return draft.kind === 'asset'
+      ? publishAssetDraft(db, draft.value, version, actorId)
+      : publishThemePackageDraft(db, draft.value, version, actorId)
   })
 
   return publish()
 }
 
 function findDraftForPublish(db: AssetPlatformDatabase, draftId: string): DraftForPublish | undefined {
-  return db.prepare(`
+  const assetDraft = db.prepare(`
     SELECT asset_drafts.id AS draft_id, asset_drafts.asset_id, asset_drafts.base_version_id,
       asset_drafts.payload_json, assets.asset_key, assets.type AS asset_type,
       asset_versions.version AS base_version
@@ -116,10 +124,30 @@ function findDraftForPublish(db: AssetPlatformDatabase, draftId: string): DraftF
       ON asset_versions.id = asset_drafts.base_version_id
       AND asset_versions.status = 'published'
     WHERE asset_drafts.id = ?
-  `).get(draftId) as DraftForPublish | undefined
+  `).get(draftId) as AssetDraftForPublish | undefined
+  if (assetDraft) return { kind: 'asset', value: assetDraft }
+
+  const themePackageDraft = db.prepare(`
+    SELECT theme_package_drafts.id AS draft_id, theme_package_drafts.theme_package_id,
+      theme_package_drafts.base_version_id, theme_package_drafts.payload_json,
+      theme_packages.theme_key, theme_package_versions.version AS base_version,
+      theme_package_versions.manifest_json AS base_manifest_json
+    FROM theme_package_drafts
+    JOIN theme_packages ON theme_packages.id = theme_package_drafts.theme_package_id
+    JOIN theme_package_versions
+      ON theme_package_versions.id = theme_package_drafts.base_version_id
+      AND theme_package_versions.status = 'published'
+    WHERE theme_package_drafts.id = ?
+  `).get(draftId) as ThemePackageDraftForPublish | undefined
+  return themePackageDraft ? { kind: 'theme_package', value: themePackageDraft } : undefined
 }
 
 function validateDraft(draft: DraftForPublish): DraftValidationResult {
+  if (draft.kind === 'theme_package') return validateThemePackageDraft(draft.value)
+  return validateAssetDraft(draft.value)
+}
+
+function validateAssetDraft(draft: AssetDraftForPublish): DraftValidationResult {
   if (!draft.base_version_id || !draft.base_version) {
     return {
       valid: false,
@@ -172,6 +200,38 @@ function validateDraft(draft: DraftForPublish): DraftValidationResult {
   return { valid: true }
 }
 
+function validateThemePackageDraft(draft: ThemePackageDraftForPublish): DraftValidationResult {
+  const payload = parsePayload(draft.payload_json)
+  const baseManifest = parsePayload(draft.base_manifest_json)
+  const validation = validateThemePackageDraftPayload(payload, baseManifest)
+  if (!validation.valid || !payload) {
+    return {
+      valid: false,
+      error: {
+        code: 'DRAFT_PAYLOAD_INVALID',
+        message: 'Theme package draft payload is invalid.',
+        details: { fields: validation.errors },
+        statusCode: 422,
+      },
+    }
+  }
+  const componentErrors = validateComponentPackagePayload({
+    componentOverrides: payload.baseComponentOverrides,
+  })
+  if (componentErrors.length > 0) {
+    return {
+      valid: false,
+      error: {
+        code: 'COMPONENT_OVERRIDE_INVALID',
+        message: 'Component overrides must use declared editable schema fields and ranges.',
+        details: { errors: componentErrors },
+        statusCode: 422,
+      },
+    }
+  }
+  return { valid: true }
+}
+
 function parsePayload(value: string): Record<string, unknown> | undefined {
   try {
     const payload = JSON.parse(value) as unknown
@@ -183,7 +243,7 @@ function parsePayload(value: string): Record<string, unknown> | undefined {
   }
 }
 
-function getHighestPublishedVersion(db: AssetPlatformDatabase, assetId: string): PublishedVersion | undefined {
+function getHighestPublishedAssetVersion(db: AssetPlatformDatabase, assetId: string): PublishedVersion | undefined {
   const versions = db.prepare(`
     SELECT version FROM asset_versions
     WHERE asset_id = ? AND status = 'published'
@@ -191,6 +251,92 @@ function getHighestPublishedVersion(db: AssetPlatformDatabase, assetId: string):
   return versions.reduce<PublishedVersion | undefined>((highest, candidate) => {
     return !highest || compareThemeVersions(candidate.version, highest.version) > 0 ? candidate : highest
   }, undefined)
+}
+
+function getHighestPublishedThemePackageVersion(
+  db: AssetPlatformDatabase,
+  themePackageId: string,
+): PublishedVersion | undefined {
+  const versions = db.prepare(`
+    SELECT version FROM theme_package_versions
+    WHERE theme_package_id = ? AND status = 'published'
+  `).all(themePackageId) as PublishedVersion[]
+  return highestVersion(versions)
+}
+
+function highestVersion(versions: PublishedVersion[]): PublishedVersion | undefined {
+  return versions.reduce<PublishedVersion | undefined>((highest, candidate) => {
+    return !highest || compareThemeVersions(candidate.version, highest.version) > 0 ? candidate : highest
+  }, undefined)
+}
+
+function publishAssetDraft(
+  db: AssetPlatformDatabase,
+  draft: AssetDraftForPublish,
+  version: string,
+  actorId: string,
+): PublishResult {
+  const versionId = `asset-version:${draft.asset_key}:${version}`
+  db.prepare(`
+    INSERT INTO asset_versions
+      (id, asset_id, version, status, payload_json, base_version_id, created_by)
+    VALUES (?, ?, ?, 'published', ?, ?, ?)
+  `).run(versionId, draft.asset_id, version, draft.payload_json, draft.base_version_id, actorId)
+  writeAuditLog(db, actorId, 'asset_version.published', 'asset_version', versionId, {
+    assetId: draft.asset_id,
+    baseVersion: draft.base_version,
+    version,
+  })
+  return { published: { assetId: draft.asset_id, assetKey: draft.asset_key, version } }
+}
+
+function publishThemePackageDraft(
+  db: AssetPlatformDatabase,
+  draft: ThemePackageDraftForPublish,
+  version: string,
+  actorId: string,
+): PublishResult {
+  const payload = JSON.parse(draft.payload_json) as ThemePackageDraftPayload
+  const manifest: ThemePackageManifest = {
+    baseComponent: payload.baseComponent,
+    iconMap: payload.iconMap,
+    pagePattern: payload.pagePattern,
+    theme: payload.theme,
+  }
+  const versionId = `theme-package-version:${draft.theme_key}:${version}`
+  db.prepare(`
+    INSERT INTO theme_package_versions
+      (id, theme_package_id, version, status, manifest_json, base_version_id, created_by)
+    VALUES (?, ?, ?, 'published', ?, ?, ?)
+  `).run(versionId, draft.theme_package_id, version, JSON.stringify(manifest), draft.base_version_id, actorId)
+  writeAuditLog(db, actorId, 'theme_package_version.published', 'theme_package_version', versionId, {
+    baseVersion: draft.base_version,
+    themePackageId: draft.theme_package_id,
+    version,
+  })
+  return {
+    published: {
+      manifest,
+      themeKey: draft.theme_key,
+      themePackageId: draft.theme_package_id,
+      themePackageVersionId: versionId,
+      version,
+    },
+  }
+}
+
+function writeAuditLog(
+  db: AssetPlatformDatabase,
+  actorId: string,
+  action: string,
+  targetType: string,
+  targetId: string,
+  detail: Record<string, unknown>,
+): void {
+  db.prepare(`
+    INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, detail_json)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(`audit:${randomUUID()}`, actorId, action, targetType, targetId, JSON.stringify(detail))
 }
 
 function isThemeVersion(version: string): boolean {
