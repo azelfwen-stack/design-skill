@@ -43,7 +43,7 @@ const rows = [
     </div>
 
     <div v-else-if="section === 'spacing'" class="theme-token-fixture__spacing">
-      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">保存草稿</AppButton><span class="theme-token-fixture__compact-action"><AppButton loading type="primary">紧凑操作</AppButton></span><span class="theme-token-fixture__regular-action"><AppButton>常规间距</AppButton></span><AppButton>取消</AppButton></article>
+      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">保存草稿</AppButton><span class="theme-token-fixture__compact-action"><AppButton loading type="primary">紧凑操作</AppButton></span><span class="theme-token-fixture__regular-action"><AppButton><span>+</span><span>常规间距</span></AppButton></span><AppButton>取消</AppButton></article>
       <article aria-label="AppInput"><h3>AppInput</h3><AppInput model-value="间距 Token" /></article>
       <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect open model-value="course" :options="options" /></article>
       <article aria-label="AppTable"><h3>AppTable</h3><AppTable :columns="columns" :rows="rows" /></article>

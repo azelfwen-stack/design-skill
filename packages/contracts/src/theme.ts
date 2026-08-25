@@ -11,7 +11,7 @@ const colorTokenImpacts = {
   backgroundSurface: allThemeConsumers,
   borderDefault: allThemeConsumers,
   brandPrimary: ['AppButton', 'AppInput', 'AppSelect', 'AppDialog'],
-  danger: ['AppButton', 'AppInput', 'AppSelect', 'AppDialog'],
+  danger: ['AppButton', 'AppInput', 'AppSelect'],
   info: ['AppButton'],
   success: ['AppButton'],
   textPrimary: ['AppInput', 'AppSelect', 'AppTable', 'AppDialog'],

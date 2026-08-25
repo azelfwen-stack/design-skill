@@ -65,6 +65,20 @@ describe('theme token fixture', () => {
     expect(html).toContain('组件资产包')
   })
 
+  it('renders two visible children in the spacing.sm Button consumer so its icon gap is observable', async () => {
+    const html = await renderFixture('spacing', ['AppButton'])
+
+    expect(html).toMatch(/theme-token-fixture__regular-action[\s\S]*?<span[^>]*>\+<\/span><span[^>]*>常规间距<\/span>/)
+  })
+
+  it('reports only wrappers that consume the danger Token and keeps the supplied footer accurate', async () => {
+    const dangerImpacts = themeSchema.colors.fields.find((field) => field.path === 'tokens.color.danger')?.impacts
+    const html = await renderFixture('colors', dangerImpacts ?? [])
+
+    expect(dangerImpacts).toEqual(['AppButton', 'AppInput', 'AppSelect'])
+    expect(html).toContain('影响 3 个组件 · AppButton、AppInput、AppSelect')
+  })
+
   it.each([
     ['spacing', 'AppTable'],
     ['shape', 'AppDialog'],

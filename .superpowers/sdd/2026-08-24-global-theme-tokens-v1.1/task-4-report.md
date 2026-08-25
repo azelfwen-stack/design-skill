@@ -82,3 +82,22 @@ The post-review code audit found that the fixture still did not make all editabl
 - `npm run typecheck` → passed.
 - `npm run build` → passed after the required Vite sandbox traversal exception; only the existing third-party `@vueuse/core` annotation notices remained.
 - Browser automation was not used because this remediation did not include browser-control authorization. The required preview-state behavior is covered by SSR fixture tests and source-level wrapper-consumer checks.
+
+## Precision remediation — remaining P1 findings
+
+### RED
+
+- Added a fixture-rendering test that requires the `spacing.sm` Button consumer to render two visible child spans; it failed while the Button had only the single `常规间距` slot child.
+- Added a runtime Schema/footer test for `tokens.color.danger`; it failed because the impact list incorrectly included `AppDialog`.
+
+### GREEN
+
+- The `spacing.sm` Button now renders `+` and `常规间距` as two visible spans, making its existing `--sd-button-icon-gap: var(--theme-spacing-sm)` declaration observable.
+- `danger` now accurately reports only `AppButton`, `AppInput`, and `AppSelect`. The fixture footer is driven by that runtime list and reports the matching three names/count when supplied that field's impacts.
+
+### Verification
+
+- Target: `npm test -- tests/web/theme-token-fixture.test.ts` → 9 passed.
+- Full: `npm test` → 16 files, 133 tests passed. The known non-fatal Vite WebSocket port `24678` collision was emitted.
+- `npm run typecheck` → passed.
+- `npm run build` → passed. It retains the existing third-party `@vueuse/core` PURE-annotation notices.
