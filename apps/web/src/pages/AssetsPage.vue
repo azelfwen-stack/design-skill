@@ -1,85 +1,98 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { assetEntryActions, type AssetEntryAction } from '../asset-entry.js'
-import { createDraft, listAssets, type AssetSummary } from '../services/api.js'
+import {
+  createThemePackageDraft,
+  listThemePackages,
+  type ThemePackageSummary,
+} from '../services/api.js'
 import AppButton from '../ui/AppButton.vue'
 import AppInput from '../ui/AppInput.vue'
-import AppSelect from '../ui/AppSelect.vue'
 import AppTable from '../ui/AppTable.vue'
 import SdSideLayout from '../ui/SdSideLayout.vue'
 import SdTreeItem from '../ui/SdTreeItem.vue'
+import ThemePackageCreateDialog from './ThemePackageCreateDialog.vue'
 
-const assets = ref<AssetSummary[]>([])
+type ThemeScope = 'all' | 'base' | 'mine'
+
+const themes = ref<ThemePackageSummary[]>([])
 const errorMessage = ref('')
 const isLoading = ref(false)
+const isCreateDialogOpen = ref(false)
 const searchTerm = ref('')
-const selectedStatus = ref('published')
-const selectedType = ref('')
+const selectedScope = ref<ThemeScope>('all')
+const sourceThemeKey = ref('education-admin-base')
 
-const typeOptions = [
-  { label: '全部类型', value: '' },
-  { label: '主题', value: 'theme' },
-  { label: '基础组件', value: 'base_component' },
-  { label: '图标映射', value: 'icon_map' },
-  { label: '页面模式', value: 'pattern' },
-]
-const statusOptions = [{ label: '已发布', value: 'published' }]
 const columns = [
-  { key: 'name', label: '资产名称' },
-  { key: 'type', label: '类型' },
+  { key: 'name', label: '主题名称' },
+  { key: 'source', label: '来源主题' },
+  { key: 'baseComponent', label: '基础组件版本' },
   { key: 'version', label: '最新发布版本' },
   { key: 'drafts', label: '草稿状态' },
   { key: 'updatedAt', label: '最后更新' },
   { key: 'references', label: '引用数' },
   { key: 'operation', label: '操作' },
 ]
-const tableRows = computed(() => assets.value
-  .filter((asset) => `${asset.name} ${asset.key}`.toLowerCase().includes(searchTerm.value.toLowerCase()))
-  .map((asset) => ({
-    drafts: asset.latestDraftId ? `${asset.draftCount} 个草稿 · 可继续编辑` : '无草稿',
-    asset,
-    name: `${asset.name} (${asset.key})`,
-    operation: '',
-    references: asset.referenceCount,
-    type: typeLabel(asset.type),
-    updatedAt: asset.lastUpdated ?? '—',
-    version: asset.latestPublishedVersion ?? '—',
-  })))
+const visibleThemes = computed(() => themes.value.filter((theme) => (
+  selectedScope.value !== 'mine' || !theme.isBase
+)).filter((theme) => (
+  `${theme.name} ${theme.key}`.toLowerCase().includes(searchTerm.value.toLowerCase())
+)))
+const tableRows = computed(() => visibleThemes.value.map((theme) => ({
+  baseComponent: theme.baseComponent
+    ? `${theme.baseComponent.assetKey}@${theme.baseComponent.version}`
+    : '未配置',
+  drafts: theme.latestDraftId ? `${theme.draftCount} 个草稿 · 可继续编辑` : '无草稿',
+  name: `${theme.name} (${theme.key})`,
+  operation: '',
+  references: theme.referenceCount,
+  source: theme.isBase
+    ? '系统预置'
+    : theme.sourceThemeKey && theme.sourceThemeVersion
+      ? `${theme.sourceThemeKey}@${theme.sourceThemeVersion}`
+      : '自定义主题',
+  theme,
+  updatedAt: theme.lastUpdated ?? '—',
+  version: theme.latestPublishedVersion ?? '—',
+})))
 
-onMounted(() => void loadAssets())
-watch([selectedType, selectedStatus], () => void loadAssets())
+onMounted(() => void loadThemes())
+watch(selectedScope, () => void loadThemes())
 
-async function loadAssets() {
+async function loadThemes(): Promise<void> {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    assets.value = await listAssets({ status: selectedStatus.value, type: selectedType.value || undefined })
+    themes.value = await listThemePackages(selectedScope.value === 'base' ? 'base' : 'all')
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '资产列表暂不可用。'
+    errorMessage.value = error instanceof Error ? error.message : '主题列表暂不可用。'
   } finally {
     isLoading.value = false
   }
 }
 
-async function runAction(asset: AssetSummary, action: AssetEntryAction) {
-  if (action.kind === 'resume' && asset.latestDraftId) {
-    window.location.hash = `#/editor/theme/${asset.latestDraftId}`
-    return
-  }
-  if (!asset.latestPublishedVersion) return
+function resumeDraft(theme: ThemePackageSummary): void {
+  if (theme.latestDraftId) navigateToDraft(theme.latestDraftId)
+}
+
+async function createVersionDraft(theme: ThemePackageSummary): Promise<void> {
+  if (!theme.latestPublishedVersion) return
   errorMessage.value = ''
   try {
-    const draft = await createDraft(asset.id, asset.latestPublishedVersion)
-    window.location.hash = `#/editor/theme/${draft.draftId}`
+    const draft = await createThemePackageDraft(theme.key, theme.latestPublishedVersion)
+    navigateToDraft(draft.draftId)
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '创建草稿失败。'
+    errorMessage.value = error instanceof Error ? error.message : '创建版本草稿失败。'
   }
 }
 
-function typeLabel(type: string): string {
-  return ({ base_component: '基础组件', icon_map: '图标映射', pattern: '页面模式', theme: '主题' } as Record<string, string>)[type] ?? type
+function openCreateDialog(theme?: ThemePackageSummary): void {
+  sourceThemeKey.value = theme?.key ?? 'education-admin-base'
+  isCreateDialogOpen.value = true
 }
 
+function navigateToDraft(draftId: string): void {
+  window.location.hash = `#/editor/theme/${draftId}`
+}
 </script>
 
 <template>
@@ -88,65 +101,69 @@ function typeLabel(type: string): string {
       <header class="assets-page__header">
         <div>
           <p class="assets-page__eyebrow">设计资产平台</p>
-          <h1>资产中心</h1>
-          <p>管理可编辑、可发布、可被 Skill 调用的设计资产</p>
+          <h1>主题库</h1>
+          <p>以主题为单位管理 Token、基础组件和锁定依赖</p>
         </div>
-        <AppButton type="primary" @click="window.location.hash = '#/profiles/new'">新建 Design Profile</AppButton>
+        <div class="assets-page__header-actions">
+          <AppButton @click="window.location.hash = '#/profiles/new'">Design Profile</AppButton>
+          <AppButton type="primary" @click="openCreateDialog()">新建主题</AppButton>
+        </div>
       </header>
     </template>
 
     <template #left>
-      <nav class="assets-page__tree" aria-label="资产类型">
-        <p>资产类型</p>
-        <SdTreeItem :active="selectedType === ''" @click="selectedType = ''">全部资产</SdTreeItem>
-        <SdTreeItem :active="selectedType === 'theme'" @click="selectedType = 'theme'">全局风格 · 主题</SdTreeItem>
-        <SdTreeItem :active="selectedType === 'base_component'" @click="selectedType = 'base_component'">基础组件</SdTreeItem>
-        <SdTreeItem :active="selectedType === 'icon_map'" @click="selectedType = 'icon_map'">图标映射</SdTreeItem>
-        <SdTreeItem :active="selectedType === 'pattern'" @click="selectedType = 'pattern'">页面模式</SdTreeItem>
-        <p>后续能力</p>
-        <SdTreeItem @click="window.location.hash = '#/profiles/new'">Design Profile</SdTreeItem>
+      <nav class="assets-page__tree" aria-label="主题范围">
+        <p>主题范围</p>
+        <SdTreeItem :active="selectedScope === 'all'" @click="selectedScope = 'all'">全部主题</SdTreeItem>
+        <SdTreeItem :active="selectedScope === 'base'" @click="selectedScope = 'base'">基础主题</SdTreeItem>
+        <SdTreeItem :active="selectedScope === 'mine'" @click="selectedScope = 'mine'">我的主题</SdTreeItem>
       </nav>
     </template>
 
-    <section class="assets-page__toolbar" aria-label="资产筛选">
-      <AppSelect v-model="selectedType" :options="typeOptions" />
-      <AppSelect v-model="selectedStatus" :options="statusOptions" />
-      <AppInput v-model="searchTerm" placeholder="搜索名称或资产 Key" />
-      <AppButton :loading="isLoading" @click="loadAssets">刷新</AppButton>
+    <section class="assets-page__toolbar" aria-label="主题筛选">
+      <AppInput v-model="searchTerm" placeholder="搜索主题名称或 Theme Key" />
+      <AppButton :loading="isLoading" @click="loadThemes">刷新</AppButton>
     </section>
 
     <p v-if="errorMessage" class="assets-page__error">{{ errorMessage }}</p>
     <section v-else class="assets-page__table-card">
-      <AppTable :columns="columns" :rows="tableRows">
+      <AppTable :columns="columns" :empty="!isLoading && !tableRows.length" :rows="tableRows">
         <template #operation="{ row }">
-          <AppButton
-            v-for="action in assetEntryActions(row.asset)"
-            :key="action.kind"
-            :type="action.kind === 'resume' ? 'primary' : 'default'"
-            @click="runAction(row.asset, action)"
-          >{{ action.label }}</AppButton>
+          <div class="assets-page__row-actions">
+            <AppButton v-if="row.theme.latestDraftId" type="primary" @click="resumeDraft(row.theme)">继续编辑</AppButton>
+            <AppButton v-if="row.theme.latestPublishedVersion" @click="createVersionDraft(row.theme)">新建版本草稿</AppButton>
+            <AppButton v-if="row.theme.latestPublishedVersion" @click="openCreateDialog(row.theme)">创建主题副本</AppButton>
+            <AppButton v-if="row.theme.latestPublishedVersion" disabled>查看版本</AppButton>
+          </div>
         </template>
       </AppTable>
-      <div v-if="!isLoading && !assets.length" class="assets-page__empty">
-        <p>选择可编辑主题或基础组件开始。</p>
-        <AppButton @click="selectedType = 'theme'">查看预置主题</AppButton>
-      </div>
     </section>
 
     <template #right>
       <aside class="assets-page__context">
-        <strong>草稿规则</strong>
-        <p>education-light 主题和 @org/ui-vue 基础组件包可从精确发布版本新建草稿。</p>
-        <p>已发布版本不会被草稿保存改写。</p>
+        <strong>主题规则</strong>
+        <p>主题副本会获得独立 Theme Key，并保留精确来源版本。</p>
+        <p>新建版本草稿沿用当前主题身份；已发布版本保持不可变。</p>
       </aside>
     </template>
 
-    <template #bottom><div class="assets-page__footer">选择可编辑资产后将进入草稿编辑工作台。</div></template>
+    <template #bottom><div class="assets-page__footer">一个主题统一包含四个工作区部分。</div></template>
   </SdSideLayout>
+
+  <ThemePackageCreateDialog
+    v-if="isCreateDialogOpen"
+    :initial-source-key="sourceThemeKey"
+    :themes="themes"
+    @close="isCreateDialogOpen = false"
+    @created="navigateToDraft"
+  />
 </template>
 
 <style scoped>
-.assets-page__header { align-items: center; display: flex; height: 100%; justify-content: space-between; padding: 0 var(--space-6); }
+.assets-page__header, .assets-page__header-actions, .assets-page__row-actions { align-items: center; display: flex; }
+.assets-page__header { height: 100%; justify-content: space-between; padding: 0 var(--space-6); }
+.assets-page__header-actions, .assets-page__row-actions { gap: var(--space-2); }
+.assets-page__row-actions { flex-wrap: wrap; }
 .assets-page__eyebrow, h1, p { margin: 0; }
 .assets-page__eyebrow { color: var(--el-color-primary); font-size: 12px; }
 h1 { font-size: 18px; line-height: 1.2; }
@@ -154,10 +171,9 @@ h1 + p { color: var(--el-text-color-regular); font-size: 12px; margin-top: var(-
 .assets-page__tree, .assets-page__context { padding: var(--space-4); }
 .assets-page__tree p, .assets-page__context p { color: var(--el-text-color-regular); font-size: 12px; margin: var(--space-2) 0; }
 .assets-page__tree p:first-child { font-weight: 600; margin-top: 0; }
-.assets-page__toolbar { align-items: center; background: var(--app-surface); border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base); display: grid; gap: var(--space-3); grid-template-columns: 160px 160px minmax(240px, 1fr) auto; padding: var(--space-4); }
+.assets-page__toolbar { align-items: center; background: var(--app-surface); border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base); display: grid; gap: var(--space-3); grid-template-columns: minmax(240px, 1fr) auto; padding: var(--space-4); }
 .assets-page__table-card { background: var(--app-surface); border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base); margin-top: var(--space-4); overflow: hidden; padding: var(--space-4); }
 .assets-page__error { color: var(--el-color-danger); margin-top: var(--space-4); }
-.assets-page__empty { color: var(--el-text-color-regular); padding: var(--space-6); text-align: center; }
 .assets-page__context { display: grid; gap: var(--space-2); }
 .assets-page__context strong { font-size: 13px; }
 .assets-page__footer { align-items: center; color: var(--el-text-color-regular); display: flex; font-size: 12px; height: 100%; padding: 0 var(--space-6); }

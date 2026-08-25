@@ -6,7 +6,7 @@ import ListPageFixture from '../preview/ListPageFixture.vue'
 import ThemeTokenFixture from '../preview/ThemeTokenFixture.vue'
 import { publishDraft, validateDraft } from '../services/api.js'
 import { cancelAssetReturn, discardAndLeave, requestAssetReturn, saveAndLeave } from '../editor-leave.js'
-import { useEditorStore } from '../stores/editor.js'
+import { themeWorkspaceSections, useEditorStore } from '../stores/editor.js'
 import { toThemeCssVariables } from '../theme/theme-style.js'
 import AppButton from '../ui/AppButton.vue'
 import AppInput from '../ui/AppInput.vue'
@@ -61,6 +61,18 @@ const selectedComponentOverrides = computed(() => {
   return componentId ? editor.componentOverrides[componentId] ?? {} : {}
 })
 const isComponentEditor = computed(() => editor.isComponentAssetDraft)
+const isPackageEditor = computed(() => editor.isThemePackageDraft)
+const showComponentEditor = computed(() => isComponentEditor.value
+  || (isPackageEditor.value && editor.selectedWorkspaceSection === 'components'))
+const showThemeEditor = computed(() => !isComponentEditor.value
+  && (!isPackageEditor.value || editor.selectedWorkspaceSection === 'tokens'))
+const selectedDependency = computed(() => editor.selectedWorkspaceSection === 'icons'
+  ? editor.dependencies.iconMap
+  : editor.dependencies.pagePattern)
+const selectedDependencyLabel = computed(() => editor.selectedWorkspaceSection === 'icons' ? '图标映射' : '页面模式')
+const packageSourceLabel = computed(() => editor.sourceThemeKey && editor.sourceThemeVersion
+  ? `${editor.sourceThemeKey}@${editor.sourceThemeVersion}`
+  : '系统预置')
 const selectedThemeSection = computed(() => editor.themeSchema.sections.find(
   (section) => section.id === editor.selectedThemeSection,
 ) ?? { id: editor.selectedThemeSection, label: '主题配置', fields: [] })
@@ -74,7 +86,7 @@ onBeforeUnmount(() => {
 
 async function loadEditorDraft(draftId: string): Promise<void> {
   await editor.loadDraft(draftId)
-  if (editor.isComponentAssetDraft) await editor.loadComponentSchemas()
+  if (editor.isComponentAssetDraft || editor.isThemePackageDraft) await editor.loadComponentSchemas()
 }
 
 function componentFieldValue(field: ComponentField): number | string {
@@ -195,10 +207,13 @@ async function publish(): Promise<void> {
     <template #top>
       <div class="theme-editor__topbar">
         <div class="theme-editor__topbar-left">
-          <AppButton data-return-placement="topbar-left" @click="returnToAssets">返回资产中心</AppButton>
+          <AppButton data-return-placement="topbar-left" @click="returnToAssets">返回主题库</AppButton>
           <div>
-            <p class="theme-editor__breadcrumb">资产中心 / {{ isComponentEditor ? '基础组件包' : '教育管理主题' }}</p>
-            <strong>{{ isComponentEditor ? '资产编辑器' : 'AppButton 草稿编辑器' }}</strong>
+            <p class="theme-editor__breadcrumb">
+              {{ isPackageEditor ? `主题库 / ${editor.themeName}` : isComponentEditor ? '资产中心 / 基础组件包' : '资产中心 / 主题' }}
+            </p>
+            <strong>{{ isPackageEditor ? `${editor.themeName} 草稿` : isComponentEditor ? '资产编辑器' : `${editor.assetKey} 草稿编辑器` }}</strong>
+            <small v-if="isPackageEditor">来源 {{ packageSourceLabel }} · 基础版本 {{ editor.baseVersion }} · {{ editor.dependencies.baseComponent.assetKey }}@{{ editor.dependencies.baseComponent.version }}</small>
           </div>
         </div>
         <div class="theme-editor__top-actions">
@@ -212,7 +227,38 @@ async function publish(): Promise<void> {
 
     <template #left>
       <nav class="theme-editor__tree" aria-label="资产树">
-        <template v-if="isComponentEditor">
+        <template v-if="isPackageEditor">
+          <p>主题工作区</p>
+          <SdTreeItem
+            v-for="section in themeWorkspaceSections"
+            :key="section.id"
+            :active="section.id === editor.selectedWorkspaceSection"
+            @click="editor.selectWorkspaceSection(section.id)"
+          >{{ section.label }}<span v-if="section.readOnly"> · 只读</span></SdTreeItem>
+          <template v-if="editor.selectedWorkspaceSection === 'tokens'">
+            <p>Token 分区</p>
+            <SdTreeItem :active="editor.selectedThemeSection === 'colors'" @click="editor.selectThemeSection('colors')">颜色</SdTreeItem>
+            <SdTreeItem :active="editor.selectedThemeSection === 'spacing'" @click="editor.selectThemeSection('spacing')">间距</SdTreeItem>
+            <SdTreeItem :active="editor.selectedThemeSection === 'shape'" @click="editor.selectThemeSection('shape')">形状</SdTreeItem>
+            <SdTreeItem :active="editor.selectedThemeSection === 'componentDefaults'" @click="editor.selectThemeSection('componentDefaults')">组件默认值</SdTreeItem>
+          </template>
+          <template v-else-if="editor.selectedWorkspaceSection === 'components'">
+            <p>组件 Schema</p>
+            <SdTreeItem
+              v-for="definition in editableComponentDefinitions"
+              :key="definition.id"
+              :active="definition.id === editor.selectedComponentId"
+              @click="editor.selectComponent(definition.id)"
+            >{{ definition.label }}</SdTreeItem>
+            <SdTreeItem
+              v-for="definition in fixedComponentDefinitions"
+              :key="definition.id"
+              :active="definition.id === editor.selectedComponentId"
+              @click="editor.selectComponent(definition.id)"
+            >{{ definition.label }} · 只读</SdTreeItem>
+          </template>
+        </template>
+        <template v-else-if="isComponentEditor">
           <p>基础组件</p>
           <SdTreeItem
             v-for="definition in editableComponentDefinitions"
@@ -242,9 +288,9 @@ async function publish(): Promise<void> {
       </nav>
     </template>
 
-    <section class="theme-editor__canvas" :style="isComponentEditor ? undefined : previewStyle">
+    <section class="theme-editor__canvas" :style="showThemeEditor ? previewStyle : undefined">
       <p v-if="editor.errorMessage" class="theme-editor__error">{{ editor.errorMessage }}</p>
-      <template v-if="isComponentEditor">
+      <template v-if="showComponentEditor">
         <article class="theme-editor__preview-card">
           <header>
             <div>
@@ -262,7 +308,7 @@ async function publish(): Promise<void> {
           <p v-else>正在读取组件 Schema…</p>
         </article>
       </template>
-      <template v-else>
+      <template v-else-if="showThemeEditor">
       <article class="theme-editor__preview-card">
         <header><div><h1>{{ selectedThemeSection.label }}</h1><p>基于 API Theme Schema · {{ selectedThemeSection.id }}</p></div><span>实时预览</span></header>
         <ThemeTokenFixture :impacts="selectedThemeImpacts" :section="selectedThemeSection.id" :theme="editor.payload" />
@@ -281,12 +327,27 @@ async function publish(): Promise<void> {
         <header class="theme-editor__list-preview-header"><div><h2>在页面中的预览（列表页）</h2><p>固定 fixture，不包含真实业务数据</p></div></header>
         <ListPageFixture :theme="buttonPreviewTheme" />
       </article>
-      </template>
+       </template>
+      <article v-else class="theme-editor__preview-card theme-editor__dependency-card">
+        <header>
+          <div>
+            <h1>{{ selectedDependencyLabel }}</h1>
+            <p>当前主题锁定的依赖资产</p>
+          </div>
+          <span class="theme-editor__readonly-badge">只读</span>
+        </header>
+        <dl>
+          <div><dt>资产 Key</dt><dd>{{ selectedDependency.assetKey || '未配置' }}</dd></div>
+          <div><dt>锁定版本</dt><dd>{{ selectedDependency.version || '未配置' }}</dd></div>
+          <div><dt>来源</dt><dd>{{ packageSourceLabel }}</dd></div>
+          <div><dt>编辑状态</dt><dd>锁定依赖 · 一期只读，不提供编辑控件</dd></div>
+        </dl>
+      </article>
     </section>
 
     <template #right>
       <aside class="theme-editor__inspector">
-        <template v-if="isComponentEditor">
+        <template v-if="showComponentEditor">
           <div class="theme-editor__tabs"><strong>样式</strong><span>高级 CSS · 一期未开放</span></div>
           <template v-if="selectedComponentDefinition?.editor">
             <label v-for="field in selectedComponentDefinition.editor.schema" :key="field.key">
@@ -329,7 +390,7 @@ async function publish(): Promise<void> {
           </template>
           <p v-else class="theme-editor__readonly-note">状态反馈组件采用固定受控样式与 Skill 规则；一期不开放独立配置。</p>
         </template>
-        <template v-else>
+        <template v-else-if="showThemeEditor">
         <div class="theme-editor__tabs"><strong>{{ selectedThemeSection.label }}</strong><span>修改后会影响未被组件包覆写的受控组件</span></div>
         <label v-for="field in selectedThemeSection.fields" :key="field.path">
           {{ field.label }}
@@ -374,13 +435,24 @@ async function publish(): Promise<void> {
           <small v-else>{{ themeFieldOrigin(field.path) }} · {{ field.constraints }} · 影响：{{ field.impacts.join('、') }}</small>
         </label>
         </template>
+        <template v-else>
+          <div class="theme-editor__tabs"><strong>{{ selectedDependencyLabel }}</strong><span>锁定版本</span></div>
+          <p class="theme-editor__readonly-note">
+            {{ selectedDependency.assetKey || '未配置' }}@{{ selectedDependency.version || '未配置' }} 来自 {{ packageSourceLabel }}。
+            当前依赖在一期仅供查看，不能在主题草稿内修改。
+          </p>
+        </template>
       </aside>
     </template>
 
     <template #bottom>
       <div class="theme-editor__summary">
-        <strong>变更摘要（{{ isComponentEditor ? editor.unsavedChangeCount : editor.draftChangeCount }} 项）</strong>
-        <template v-if="isComponentEditor">
+        <strong>变更摘要（{{ isPackageEditor || isComponentEditor ? editor.unsavedChangeCount : editor.draftChangeCount }} 项）</strong>
+        <template v-if="isPackageEditor">
+          <p>{{ editor.hasUnsavedChanges ? '修改已在本地预览，保存后将写入当前主题组合包草稿。' : '当前主题草稿已保存。' }}</p>
+          <span>目标主题：{{ editor.themeKey }}@下一版本</span>
+        </template>
+        <template v-else-if="isComponentEditor">
           <p>{{ editor.unsavedChangeCount ? '组件覆写已在本地预览，保存后将写入当前组件包草稿。' : '暂无组件覆写；预览使用 Schema 默认值。' }}</p>
           <span>目标组件包：@org/ui-vue@下一版本</span>
         </template>
@@ -395,7 +467,7 @@ async function publish(): Promise<void> {
   <div v-if="isLeaveDialogOpen" class="theme-editor__publish-mask" role="presentation">
     <section class="theme-editor__publish-dialog" role="dialog" aria-modal="true" aria-labelledby="leave-title">
       <h2 id="leave-title">尚有未保存修改</h2>
-      <p>返回资产中心前，请选择如何处理当前修改。</p>
+      <p>返回主题库前，请选择如何处理当前修改。</p>
       <footer>
         <AppButton :disabled="editor.isSaving" @click="cancelReturn">取消</AppButton>
         <AppButton :disabled="editor.isSaving" @click="discardAndReturn">放弃修改并返回</AppButton>
@@ -409,7 +481,7 @@ async function publish(): Promise<void> {
       <p>将当前草稿作为新的不可变版本发布；历史版本不会被覆盖。</p>
       <label>版本号<AppInput v-model="publishVersion" placeholder="例如 0.1.1" /></label>
       <p v-if="publishError" class="theme-editor__error">{{ publishError }}</p>
-      <p v-if="publishedVersion" class="theme-editor__publish-success">发布成功：education-light@{{ publishedVersion }}</p>
+      <p v-if="publishedVersion" class="theme-editor__publish-success">发布成功：{{ editor.themeKey || editor.assetKey }}@{{ publishedVersion }}</p>
       <footer>
         <AppButton :disabled="isPublishing" @click="isPublishDialogOpen = false">{{ publishedVersion ? '完成' : '取消' }}</AppButton>
         <AppButton v-if="!publishedVersion" type="primary" :loading="isPublishing" @click="publish">校验并发布</AppButton>
@@ -425,6 +497,7 @@ async function publish(): Promise<void> {
 .theme-editor__breadcrumb, .theme-editor__preview-card header p, .theme-editor__summary p, small { color: var(--el-text-color-regular); font-size: 12px; }
 .theme-editor__top-actions { gap: var(--space-2); }
 .theme-editor__topbar-left { gap: var(--space-3); }
+.theme-editor__topbar-left small { display: block; margin-top: var(--space-1); }
 .theme-editor__draft-status { align-items: center; color: var(--el-text-color-regular); display: inline-flex; font-size: 13px; gap: var(--space-1); }
 .theme-editor__draft-status i { background: var(--app-success); border-radius: 50%; height: 8px; width: 8px; }
 .theme-editor__unsaved-status { color: var(--el-text-color-regular); font-size: 12px; }
@@ -434,6 +507,11 @@ async function publish(): Promise<void> {
 .theme-editor__canvas { display: grid; gap: var(--space-4); }
 .theme-editor__preview-card { background: var(--app-surface); border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base); box-shadow: var(--el-box-shadow-light); padding: var(--space-4); }
 .theme-editor__preview-card header { justify-content: space-between; margin-bottom: var(--space-4); }
+.theme-editor__dependency-card dl { display: grid; gap: var(--space-3); margin: 0; }
+.theme-editor__dependency-card dl > div { border-bottom: 1px solid var(--el-border-color-lighter); display: grid; gap: var(--space-4); grid-template-columns: 120px 1fr; padding-bottom: var(--space-3); }
+.theme-editor__dependency-card dt { color: var(--el-text-color-regular); font-size: 12px; }
+.theme-editor__dependency-card dd { font-size: 13px; margin: 0; }
+.theme-editor__readonly-badge { background: var(--app-selected-bg); border-radius: var(--el-border-radius-base); color: var(--el-color-primary); font-size: 12px; padding: var(--space-1) var(--space-2); }
 h1, h2 { font-size: 16px; }
 .theme-editor__state-list { display: grid; gap: var(--space-2); }
 .theme-editor__state-list > div { gap: var(--space-2); min-height: calc(var(--preview-button-height) + var(--space-2)); }

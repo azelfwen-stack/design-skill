@@ -7,12 +7,16 @@ import {
   type ThemeSectionId,
 } from '../../../../packages/contracts/src/theme.js'
 import type { ComponentDefinition, ComponentId, EditableComponentId } from '../../../../packages/contracts/src/components.js'
+import type { ThemePackageDependency, ThemePackageDraftPayload } from '../../../../packages/contracts/src/theme-package.js'
 import {
   getComponentSchemas,
   getDraft,
+  getThemePackageDraft,
   getThemeSchema,
   saveDraft,
+  saveThemePackageDraft,
   type ThemeDraftResponse,
+  type ThemePackageDraftResponse,
   type ThemeSchemaResponse,
 } from '../services/api.js'
 
@@ -21,6 +25,16 @@ export type ComponentOverrides = Partial<Record<EditableComponentId, Record<stri
 export type ThemeChangeEntry = { path: string; from: string | number; to: string | number }
 
 const emptyThemeSchema: ThemeSchemaResponse = { schemaVersion: 2, sections: [] }
+const emptyDependency: ThemePackageDependency = { assetKey: '', version: '' }
+
+export const themeWorkspaceSections = [
+  { id: 'tokens', label: '全局 Token', readOnly: false },
+  { id: 'components', label: '基础组件', readOnly: false },
+  { id: 'icons', label: '图标映射', readOnly: true },
+  { id: 'patterns', label: '页面模式', readOnly: true },
+] as const
+
+export type ThemeWorkspaceSectionId = typeof themeWorkspaceSections[number]['id']
 
 export const useEditorStore = defineStore('theme-editor', {
   state: () => ({
@@ -29,6 +43,12 @@ export const useEditorStore = defineStore('theme-editor', {
     componentOverrides: {} as ComponentOverrides,
     componentSchemas: [] as ComponentDefinition[],
     draftId: '',
+    draftKind: '' as '' | 'asset' | 'themePackage',
+    dependencies: {
+      baseComponent: { ...emptyDependency },
+      iconMap: { ...emptyDependency },
+      pagePattern: { ...emptyDependency },
+    } as Record<'baseComponent' | 'iconMap' | 'pagePattern', ThemePackageDependency>,
     errorMessage: '',
     fieldErrors: {} as Record<string, string>,
     generation: 0,
@@ -42,8 +62,14 @@ export const useEditorStore = defineStore('theme-editor', {
     saveTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     savedComponentOverrides: {} as ComponentOverrides,
     selectedComponentId: '' as ComponentId | '',
+    selectedWorkspaceSection: 'tokens' as ThemeWorkspaceSectionId,
     selectedThemeSection: 'colors' as ThemeSectionId,
     status: 'idle' as 'idle' | 'saved' | 'unsaved' | 'failed',
+    themeKey: '',
+    themeName: '',
+    baseVersion: '',
+    sourceThemeKey: '' as string | null,
+    sourceThemeVersion: '' as string | null,
     themeSchema: emptyThemeSchema as ThemeSchemaResponse,
   }),
   getters: {
@@ -57,12 +83,18 @@ export const useEditorStore = defineStore('theme-editor', {
       return this.themeChangeEntries.length
     },
     hasUnsavedChanges(state): boolean {
-      return state.status === 'failed' || (state.assetKey === '@org/ui-vue'
+      return state.status === 'failed' || (state.draftKind === 'themePackage'
+        ? !sameThemePayload(state.payload, state.savedPayload)
+          || !sameComponentOverrides(state.componentOverrides, state.savedComponentOverrides)
+        : state.assetKey === '@org/ui-vue'
         ? !sameComponentOverrides(state.componentOverrides, state.savedComponentOverrides)
         : !sameThemePayload(state.payload, state.savedPayload))
     },
     isComponentAssetDraft(state): boolean {
-      return state.assetKey === '@org/ui-vue'
+      return state.draftKind === 'asset' && state.assetKey === '@org/ui-vue'
+    },
+    isThemePackageDraft(state): boolean {
+      return state.draftKind === 'themePackage'
     },
     schemas(state): ComponentDefinition[] {
       return state.componentSchemas
@@ -71,6 +103,10 @@ export const useEditorStore = defineStore('theme-editor', {
       return state.isReady && !state.isLoading
     },
     unsavedChangeCount(state): number {
+      if (state.draftKind === 'themePackage') {
+        return componentOverrideCount(state.componentOverrides, state.savedComponentOverrides)
+          + changeEntries(state.savedPayload, state.payload).length
+      }
       return state.assetKey === '@org/ui-vue'
         ? componentOverrideCount(state.componentOverrides, state.savedComponentOverrides)
         : changeEntries(state.savedPayload, state.payload).length
@@ -107,9 +143,12 @@ export const useEditorStore = defineStore('theme-editor', {
       this.isLoading = true
       const generation = this.generation
       try {
-        const draft = await getDraft(draftId)
+        const draft = draftId.startsWith('theme-package-draft:')
+          ? await getThemePackageDraft(draftId)
+          : await getDraft(draftId)
         if (generation !== this.generation) return
-        this.setDraft(draft)
+        if (draftId.startsWith('theme-package-draft:')) this.setThemePackageDraft(draft as ThemePackageDraftResponse)
+        else this.setDraft(draft as ThemeDraftResponse)
         if (!this.isComponentAssetDraft) await this.loadThemeSchema()
       } catch (error) {
         if (generation === this.generation) {
@@ -126,7 +165,13 @@ export const useEditorStore = defineStore('theme-editor', {
       this.assetKey = ''
       this.componentFieldError = ''
       this.componentOverrides = {}
+      this.dependencies = {
+        baseComponent: { ...emptyDependency },
+        iconMap: { ...emptyDependency },
+        pagePattern: { ...emptyDependency },
+      }
       this.draftId = ''
+      this.draftKind = ''
       this.errorMessage = ''
       this.fieldErrors = {}
       this.isReady = false
@@ -138,12 +183,19 @@ export const useEditorStore = defineStore('theme-editor', {
       this.saveTimer = undefined
       this.savedComponentOverrides = {}
       this.selectedComponentId = ''
+      this.selectedWorkspaceSection = 'tokens'
       this.selectedThemeSection = 'colors'
       this.status = 'idle'
+      this.themeKey = ''
+      this.themeName = ''
+      this.baseVersion = ''
+      this.sourceThemeKey = ''
+      this.sourceThemeVersion = ''
       this.themeSchema = emptyThemeSchema
     },
     setDraft(draft: ThemeDraftResponse): void {
       this.draftId = draft.draftId
+      this.draftKind = 'asset'
       this.assetKey = draft.assetKey
       this.revision = draft.revision
       if (draft.assetKey === '@org/ui-vue') {
@@ -164,6 +216,30 @@ export const useEditorStore = defineStore('theme-editor', {
       this.errorMessage = ''
       this.fieldErrors = {}
     },
+    setThemePackageDraft(draft: ThemePackageDraftResponse): void {
+      this.draftId = draft.draftId
+      this.draftKind = 'themePackage'
+      this.assetKey = draft.themeKey
+      this.themeKey = draft.themeKey
+      this.themeName = draft.themeName
+      this.baseVersion = draft.baseVersion
+      this.sourceThemeKey = draft.sourceThemeKey
+      this.sourceThemeVersion = draft.sourceThemeVersion
+      this.dependencies = cloneDependencies(draft.dependencies)
+      this.revision = draft.revision
+      this.savedComponentOverrides = cloneComponentOverrides(draft.payload.baseComponentOverrides as ComponentOverrides)
+      this.componentOverrides = cloneComponentOverrides(this.savedComponentOverrides)
+      this.publishedBasePayload = normalizeThemePayload(draft.payload.theme)
+      this.savedPayload = normalizeThemePayload(draft.payload.theme)
+      this.payload = cloneThemePayload(this.savedPayload)
+      this.isReady = true
+      this.status = 'saved'
+      this.errorMessage = ''
+      this.fieldErrors = {}
+    },
+    selectWorkspaceSection(sectionId: ThemeWorkspaceSectionId): void {
+      if (themeWorkspaceSections.some((section) => section.id === sectionId)) this.selectedWorkspaceSection = sectionId
+    },
     selectComponent(componentId: ComponentId): void {
       if (this.componentSchemas.some((definition) => definition.id === componentId)) {
         this.selectedComponentId = componentId
@@ -174,7 +250,8 @@ export const useEditorStore = defineStore('theme-editor', {
       if (this.themeSchema.sections.some((section) => section.id === sectionId)) this.selectedThemeSection = sectionId
     },
     updateComponentOverride(componentId: ComponentId, key: string, value: unknown): void {
-      if (!this.isEditable || !this.isComponentAssetDraft || componentId !== this.selectedComponentId) return
+      if (!this.isEditable || (!this.isComponentAssetDraft && !this.isThemePackageDraft)
+        || componentId !== this.selectedComponentId) return
       const definition = this.componentSchemas.find((candidate) => candidate.id === componentId)
       const field = definition?.editor?.schema.find((candidate) => candidate.key === key)
       if (!definition?.editor || !field || !isSchemaValueValid(field, value)) {
@@ -226,11 +303,10 @@ export const useEditorStore = defineStore('theme-editor', {
       this.saveTimer = undefined
       this.errorMessage = ''
       this.fieldErrors = {}
-      if (this.isComponentAssetDraft) {
+      if (this.isComponentAssetDraft || this.isThemePackageDraft) {
         this.componentOverrides = cloneComponentOverrides(this.savedComponentOverrides)
-      } else {
-        this.payload = cloneThemePayload(this.savedPayload)
       }
+      if (!this.isComponentAssetDraft) this.payload = cloneThemePayload(this.savedPayload)
       this.status = 'saved'
     },
     async saveNow(): Promise<void> {
@@ -242,16 +318,26 @@ export const useEditorStore = defineStore('theme-editor', {
 
       const draftId = this.draftId
       const generation = this.generation
-      const payloadAtSave = this.isComponentAssetDraft
-        ? { componentOverrides: cloneComponentOverrides(this.componentOverrides) }
-        : cloneThemePayload(this.payload)
+      const payloadAtSave = this.isThemePackageDraft
+        ? this.themePackagePayload()
+        : this.isComponentAssetDraft
+          ? { componentOverrides: cloneComponentOverrides(this.componentOverrides) }
+          : cloneThemePayload(this.payload)
       const revisionAtSave = this.revision
       this.isSaving = true
       try {
-        const saved = await saveDraft(draftId, revisionAtSave, payloadAtSave)
+        const saved = this.isThemePackageDraft
+          ? await saveThemePackageDraft(draftId, revisionAtSave, payloadAtSave as ThemePackageDraftPayload)
+          : await saveDraft(draftId, revisionAtSave, payloadAtSave)
         if (generation !== this.generation || draftId !== this.draftId) return
         this.revision = saved.revision
-        if (this.isComponentAssetDraft) {
+        if (this.isThemePackageDraft) {
+          const packageSaved = saved as ThemePackageDraftResponse
+          this.savedComponentOverrides = cloneComponentOverrides(packageSaved.payload.baseComponentOverrides as ComponentOverrides)
+          this.savedPayload = normalizeThemePayload(packageSaved.payload.theme)
+          this.status = sameComponentOverrides(this.componentOverrides, this.savedComponentOverrides)
+            && sameThemePayload(this.payload, this.savedPayload) ? 'saved' : 'unsaved'
+        } else if (this.isComponentAssetDraft) {
           this.savedComponentOverrides = componentOverridesFromPayload(saved.payload)
           this.status = sameComponentOverrides(this.componentOverrides, this.savedComponentOverrides) ? 'saved' : 'unsaved'
         } else {
@@ -264,6 +350,15 @@ export const useEditorStore = defineStore('theme-editor', {
         this.errorMessage = error instanceof Error ? error.message : '保存失败，请重试。'
       } finally {
         if (generation === this.generation && draftId === this.draftId) this.isSaving = false
+      }
+    },
+    themePackagePayload(): ThemePackageDraftPayload {
+      return {
+        baseComponent: { ...this.dependencies.baseComponent },
+        baseComponentOverrides: cloneComponentOverrides(this.componentOverrides) as ThemePackageDraftPayload['baseComponentOverrides'],
+        iconMap: { ...this.dependencies.iconMap },
+        pagePattern: { ...this.dependencies.pagePattern },
+        theme: cloneThemePayload(this.payload),
       }
     },
   },
@@ -300,6 +395,16 @@ function componentOverridesFromPayload(payload: Record<string, unknown>): Compon
 
 function cloneComponentOverrides(overrides: ComponentOverrides): ComponentOverrides {
   return Object.fromEntries(Object.entries(overrides).map(([componentId, values]) => [componentId, { ...values }])) as ComponentOverrides
+}
+
+function cloneDependencies(
+  dependencies: Record<'baseComponent' | 'iconMap' | 'pagePattern', ThemePackageDependency>,
+): Record<'baseComponent' | 'iconMap' | 'pagePattern', ThemePackageDependency> {
+  return {
+    baseComponent: { ...dependencies.baseComponent },
+    iconMap: { ...dependencies.iconMap },
+    pagePattern: { ...dependencies.pagePattern },
+  }
 }
 
 function sameComponentOverrides(left: ComponentOverrides, right: ComponentOverrides): boolean {

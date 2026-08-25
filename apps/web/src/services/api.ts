@@ -1,4 +1,8 @@
 import type { ComponentDefinition } from '../../../../packages/contracts/src/components.js'
+import type {
+  ThemePackageDependency,
+  ThemePackageDraftPayload,
+} from '../../../../packages/contracts/src/theme-package.js'
 import type { ThemePayloadV2, ThemeSchema, ThemeSectionId } from '../../../../packages/contracts/src/theme.js'
 
 export type ThemeSchemaSection = { id: ThemeSectionId } & ThemeSchema[ThemeSectionId]
@@ -35,6 +39,44 @@ export type AssetSummary = {
   name: string
   referenceCount: number
   type: string
+}
+
+export type ThemePackageSummary = {
+  baseComponent: ThemePackageDependency | null
+  draftCount: number
+  iconMap: ThemePackageDependency | null
+  id: string
+  isBase: boolean
+  key: string
+  lastUpdated: string | null
+  latestDraftId: string | null
+  latestPublishedVersion: string | null
+  name: string
+  pagePattern: ThemePackageDependency | null
+  referenceCount: number
+  sourceThemeKey: string | null
+  sourceThemeVersion: string | null
+}
+
+export type ThemePackageDraftResponse = {
+  baseVersion: string
+  dependencies: Record<'baseComponent' | 'iconMap' | 'pagePattern', ThemePackageDependency>
+  draftId: string
+  isBase: boolean
+  payload: ThemePackageDraftPayload
+  revision: number
+  sourceThemeKey: string | null
+  sourceThemeVersion: string | null
+  themeKey: string
+  themeName: string
+  themePackageId: string
+  updatedAt: string
+}
+
+export type ThemePackageCopyInput = {
+  baseVersion: string
+  key: string
+  name: string
 }
 
 export type PublishedThemeVersion = {
@@ -122,6 +164,46 @@ export async function listAssets(filters: { status?: string; type?: string } = {
   const suffix = search.size ? `?${search.toString()}` : ''
   const response = await request<{ items: AssetSummary[] }>(`/api/v1/assets${suffix}`)
   return response.items
+}
+
+export async function listThemePackages(scope: 'all' | 'base' | 'mine' = 'all'): Promise<ThemePackageSummary[]> {
+  const response = await request<{ items: ThemePackageSummary[] }>(`/api/v1/theme-packages?scope=${scope}`)
+  return response.items
+}
+
+export function createThemePackageDraft(
+  themeKey: string,
+  baseVersion: string,
+): Promise<{ draftId: string; revision: number }> {
+  return request(`/api/v1/theme-packages/${encodeURIComponent(themeKey)}/drafts`, {
+    body: JSON.stringify({ baseVersion }),
+    method: 'POST',
+  })
+}
+
+export function copyThemePackage(
+  themeKey: string,
+  input: ThemePackageCopyInput,
+): Promise<{ draftId: string; revision: number; sourceThemeKey: string; sourceThemeVersion: string; themeKey: string }> {
+  return request(`/api/v1/theme-packages/${encodeURIComponent(themeKey)}/copies`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  })
+}
+
+export function getThemePackageDraft(draftId: string): Promise<ThemePackageDraftResponse> {
+  return request(`/api/v1/theme-package-drafts/${encodeURIComponent(draftId)}`)
+}
+
+export function saveThemePackageDraft(
+  draftId: string,
+  revision: number,
+  payload: ThemePackageDraftPayload,
+): Promise<ThemePackageDraftResponse> {
+  return request(`/api/v1/theme-package-drafts/${encodeURIComponent(draftId)}`, {
+    body: JSON.stringify({ payload, revision }),
+    method: 'PATCH',
+  })
 }
 
 export function createDraft(assetId: string, baseVersion: string): Promise<{ draftId: string; revision: number }> {
