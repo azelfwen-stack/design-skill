@@ -6,6 +6,7 @@ import { registerAssetRoutes } from './routes/assets.js'
 import { registerDraftRoutes } from './routes/drafts.js'
 import { registerProfileRoutes } from './routes/profiles.js'
 import { registerSkillContextRoutes } from './routes/skill-context.js'
+import { registerThemePackageRoutes } from './routes/theme-packages.js'
 import { registerThemeSchemaRoutes } from './routes/theme-schema.js'
 
 export function createServer(databasePath = ':memory:') {
@@ -18,6 +19,7 @@ export function createServer(databasePath = ':memory:') {
   registerThemeSchemaRoutes(server)
   registerAssetRoutes(server, db)
   registerDraftRoutes(server, db)
+  registerThemePackageRoutes(server, db)
   registerProfileRoutes(server, db)
   registerSkillContextRoutes(server, db)
 
