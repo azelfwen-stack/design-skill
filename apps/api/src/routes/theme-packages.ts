@@ -99,7 +99,9 @@ export function registerThemePackageRoutes(server: FastifyInstance, db: AssetPla
     const themePackage = findThemePackage(db, themeKey)
     if (!themePackage) return reply.code(404).send({ code: 'THEME_PACKAGE_NOT_FOUND', message: 'Theme package not found.' })
 
-    const baseVersion = readBaseVersion(request.body)
+    const body = (request.body ?? {}) as Record<string, unknown>
+    if (!hasExactFields(body, ['baseVersion'])) return reply.code(422).send(baseVersionRequired())
+    const baseVersion = readBaseVersion(body)
     if (!baseVersion) return reply.code(422).send(baseVersionRequired())
 
     const base = findPublishedVersion(db, themePackage.id, baseVersion)
@@ -114,7 +116,13 @@ export function registerThemePackageRoutes(server: FastifyInstance, db: AssetPla
     const source = findThemePackage(db, themeKey)
     if (!source) return reply.code(404).send({ code: 'THEME_PACKAGE_NOT_FOUND', message: 'Theme package not found.' })
 
-    const body = (request.body ?? {}) as { baseVersion?: unknown; key?: unknown; name?: unknown }
+    const body = (request.body ?? {}) as Record<string, unknown>
+    if (!hasExactFields(body, ['baseVersion', 'key', 'name'])) {
+      return reply.code(422).send({
+        code: 'THEME_PACKAGE_INVALID',
+        message: 'A nonblank name and lowercase hyphenated Theme Key are required.',
+      })
+    }
     const baseVersion = readBaseVersion(body)
     if (!baseVersion) return reply.code(422).send(baseVersionRequired())
     const sourceVersion = findPublishedVersion(db, source.id, baseVersion)
@@ -128,6 +136,16 @@ export function registerThemePackageRoutes(server: FastifyInstance, db: AssetPla
         message: 'A nonblank name and lowercase hyphenated Theme Key are required.',
       })
     }
+    const normalizedName = name.trim()
+    const existing = db.prepare('SELECT theme_key FROM theme_packages WHERE theme_key = ? OR name = ? LIMIT 1')
+      .get(key, normalizedName) as { theme_key: string } | undefined
+    if (existing) {
+      const duplicateKey = existing.theme_key === key
+      return reply.code(409).send({
+        code: duplicateKey ? 'THEME_PACKAGE_KEY_EXISTS' : 'THEME_PACKAGE_NAME_EXISTS',
+        message: duplicateKey ? 'Theme Package Key already exists.' : 'Theme Package name already exists.',
+      })
+    }
 
     const themeId = `theme-package:${key}`
     const draftId = `theme-package-draft:${randomUUID()}`
@@ -137,7 +155,7 @@ export function registerThemePackageRoutes(server: FastifyInstance, db: AssetPla
           INSERT INTO theme_packages
             (id, theme_key, name, is_base, source_theme_key, source_theme_version)
           VALUES (?, ?, ?, 0, ?, ?)
-        `).run(themeId, key, name.trim(), source.theme_key, sourceVersion.version)
+        `).run(themeId, key, normalizedName, source.theme_key, sourceVersion.version)
         insertDraft(db, draftId, themeId, sourceVersion, actorId(request.headers['x-actor-id']))
       })()
     } catch {

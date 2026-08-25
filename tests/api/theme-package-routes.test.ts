@@ -87,6 +87,20 @@ describe('theme package routes', () => {
     expect(response.json()).toMatchObject({ code: 'BASE_VERSION_REQUIRED' })
   })
 
+  it('rejects extra fields when creating a same-package draft', async () => {
+    const server = createTestServer()
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/drafts',
+      payload: { baseVersion: '0.1.0', ignored: true },
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ code: 'BASE_VERSION_REQUIRED' })
+    const listed = await server.inject({ method: 'GET', url: '/api/v1/theme-packages' })
+    expect(listed.json()).toMatchObject({ items: [expect.objectContaining({ draftCount: 0 })] })
+  })
+
   it('creates a copied Theme package with exact source lineage and empty component overrides', async () => {
     const server = createTestServer()
     const copied = await server.inject({
@@ -113,6 +127,40 @@ describe('theme package routes', () => {
       sourceThemeVersion: '0.1.0',
       payload: expect.objectContaining({ baseComponentOverrides: {} }),
     })
+  })
+
+  it('rejects extra fields when copying a Theme package', async () => {
+    const server = createTestServer()
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/copies',
+      payload: { baseVersion: '0.1.0', key: 'teaching-ops', name: '教研运营主题', ignored: true },
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ code: 'THEME_PACKAGE_INVALID' })
+    const listed = await server.inject({ method: 'GET', url: '/api/v1/theme-packages' })
+    expect(listed.json()).toMatchObject({ items: [expect.objectContaining({ key: 'education-admin-base' })] })
+    expect(listed.json().items).toHaveLength(1)
+  })
+
+  it('rejects a copy name that duplicates an existing name after trimming', async () => {
+    const server = createTestServer()
+    const first = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/copies',
+      payload: { baseVersion: '0.1.0', key: 'teaching-ops', name: '教研运营主题' },
+    })
+    expect(first.statusCode).toBe(201)
+
+    const duplicate = await server.inject({
+      method: 'POST',
+      url: '/api/v1/theme-packages/education-admin-base/copies',
+      payload: { baseVersion: '0.1.0', key: 'teaching-ops-backup', name: '  教研运营主题  ' },
+    })
+
+    expect(duplicate.statusCode).toBe(409)
+    expect(duplicate.json()).toMatchObject({ code: 'THEME_PACKAGE_NAME_EXISTS' })
   })
 
   it('rejects a payload that changes a locked dependency', async () => {
