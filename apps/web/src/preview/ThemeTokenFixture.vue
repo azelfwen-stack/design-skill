@@ -75,7 +75,7 @@ const rows = [
 .theme-token-fixture__spacing article > :not(h3), .theme-token-fixture__button-states article { align-items: center; display: flex; flex-wrap: wrap; gap: var(--theme-spacing-md, var(--space-3)); }
 .theme-token-fixture h3 { color: var(--theme-color-text-regular, var(--el-text-color-regular)); font-size: 12px; margin: 0; }
 .theme-token-fixture__impact { color: var(--theme-color-text-secondary, var(--el-text-color-regular)); font-size: 12px; }
-.theme-token-fixture__color-button.app-button { --sd-button-height: var(--theme-component-app-button-height, 32px); width: 72px; }
+.theme-token-fixture__color-button.app-button { --sd-button-height: var(--theme-component-app-button-height, 32px); justify-self: start; margin-left: 0; width: 72px; }
 .theme-token-fixture__success-action { --sd-button-primary-color: var(--theme-color-success); }
 .theme-token-fixture__warning-select { --sd-select-border-color: var(--theme-color-warning); display: block; }
 .theme-token-fixture__compact-action { --sd-button-icon-gap: var(--theme-spacing-xs); }

@@ -34,7 +34,7 @@ describe('theme token fixture', () => {
     expect(html).toContain('影响 5 个组件')
   })
 
-  it('applies one bounded width and Theme-driven height contract to all four visible colors AppButtons', async () => {
+  it('left-aligns all four visible colors AppButtons within their shared 72 px by Theme-height contract', async () => {
     const html = await renderFixture('colors', ['AppButton'])
     const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
     const sizedButtons = html.match(/<button[^>]*theme-token-fixture__color-button[^>]*>/g) ?? []
@@ -43,6 +43,8 @@ describe('theme token fixture', () => {
     expect(sizedButtons).toHaveLength(4)
     expect(sizingRule).toContain('width: 72px')
     expect(sizingRule).toContain('--sd-button-height: var(--theme-component-app-button-height, 32px)')
+    expect(sizingRule).toContain('justify-self: start')
+    expect(sizingRule).toContain('margin-left: 0')
   })
 
   it('uses the real runtime Schema component names in the colors impact footer', async () => {

@@ -139,6 +139,16 @@ function updateThemeField(path: string, value: string | number): void {
   editor.updateThemePath(path, value)
 }
 
+function selectThemeNavigation(sectionId: 'colors' | 'spacing' | 'shape' | 'componentDefaults'): void {
+  editor.selectWorkspaceSection('tokens')
+  editor.selectThemeSection(sectionId)
+}
+
+function selectComponentNavigation(componentId: ComponentId): void {
+  editor.selectWorkspaceSection('components')
+  editor.selectComponent(componentId)
+}
+
 function openPublishDialog() {
   publishError.value = ''
   publishedVersion.value = ''
@@ -229,33 +239,43 @@ async function publish(): Promise<void> {
       <nav class="theme-editor__tree" aria-label="资产树">
         <template v-if="isPackageEditor">
           <p>主题工作区</p>
-          <SdTreeItem
-            v-for="section in themeWorkspaceSections"
-            :key="section.id"
-            :active="section.id === editor.selectedWorkspaceSection"
-            @click="editor.selectWorkspaceSection(section.id)"
-          >{{ section.label }}<span v-if="section.readOnly"> · 只读</span></SdTreeItem>
-          <template v-if="editor.selectedWorkspaceSection === 'tokens'">
-            <p>Token 分区</p>
-            <SdTreeItem :active="editor.selectedThemeSection === 'colors'" @click="editor.selectThemeSection('colors')">颜色</SdTreeItem>
-            <SdTreeItem :active="editor.selectedThemeSection === 'spacing'" @click="editor.selectThemeSection('spacing')">间距</SdTreeItem>
-            <SdTreeItem :active="editor.selectedThemeSection === 'shape'" @click="editor.selectThemeSection('shape')">形状</SdTreeItem>
-            <SdTreeItem :active="editor.selectedThemeSection === 'componentDefaults'" @click="editor.selectThemeSection('componentDefaults')">组件默认值</SdTreeItem>
-          </template>
-          <template v-else-if="editor.selectedWorkspaceSection === 'components'">
-            <p>组件 Schema</p>
+          <template v-for="section in themeWorkspaceSections" :key="section.id">
             <SdTreeItem
-              v-for="definition in editableComponentDefinitions"
-              :key="definition.id"
-              :active="definition.id === editor.selectedComponentId"
-              @click="editor.selectComponent(definition.id)"
-            >{{ definition.label }}</SdTreeItem>
-            <SdTreeItem
-              v-for="definition in fixedComponentDefinitions"
-              :key="definition.id"
-              :active="definition.id === editor.selectedComponentId"
-              @click="editor.selectComponent(definition.id)"
-            >{{ definition.label }} · 只读</SdTreeItem>
+              :active="section.id === editor.selectedWorkspaceSection"
+              @click="editor.selectWorkspaceSection(section.id)"
+            >{{ section.label }}<span v-if="section.readOnly"> · 只读</span></SdTreeItem>
+            <div class="theme-editor__tree-children">
+              <template v-if="section.id === 'tokens'">
+                <SdTreeItem :active="editor.selectedWorkspaceSection === 'tokens' && editor.selectedThemeSection === 'colors'" @click="selectThemeNavigation('colors')">颜色</SdTreeItem>
+                <SdTreeItem :active="editor.selectedWorkspaceSection === 'tokens' && editor.selectedThemeSection === 'spacing'" @click="selectThemeNavigation('spacing')">间距</SdTreeItem>
+                <SdTreeItem :active="editor.selectedWorkspaceSection === 'tokens' && editor.selectedThemeSection === 'shape'" @click="selectThemeNavigation('shape')">形状</SdTreeItem>
+                <SdTreeItem :active="editor.selectedWorkspaceSection === 'tokens' && editor.selectedThemeSection === 'componentDefaults'" @click="selectThemeNavigation('componentDefaults')">组件默认值</SdTreeItem>
+              </template>
+              <template v-else-if="section.id === 'components'">
+                <SdTreeItem
+                  v-for="definition in editableComponentDefinitions"
+                  :key="definition.id"
+                  :active="editor.selectedWorkspaceSection === 'components' && definition.id === editor.selectedComponentId"
+                  @click="selectComponentNavigation(definition.id)"
+                >{{ definition.label }}</SdTreeItem>
+                <SdTreeItem
+                  v-for="definition in fixedComponentDefinitions"
+                  :key="definition.id"
+                  :active="editor.selectedWorkspaceSection === 'components' && definition.id === editor.selectedComponentId"
+                  @click="selectComponentNavigation(definition.id)"
+                >{{ definition.label }} · 只读</SdTreeItem>
+              </template>
+              <SdTreeItem
+                v-else-if="section.id === 'icons'"
+                :active="editor.selectedWorkspaceSection === 'icons'"
+                @click="editor.selectWorkspaceSection('icons')"
+              >{{ editor.dependencies.iconMap.assetKey || '未配置' }}@{{ editor.dependencies.iconMap.version || '未配置' }} · 只读</SdTreeItem>
+              <SdTreeItem
+                v-else
+                :active="editor.selectedWorkspaceSection === 'patterns'"
+                @click="editor.selectWorkspaceSection('patterns')"
+              >{{ editor.dependencies.pagePattern.assetKey || '未配置' }}@{{ editor.dependencies.pagePattern.version || '未配置' }} · 只读</SdTreeItem>
+            </div>
           </template>
         </template>
         <template v-else-if="isComponentEditor">
@@ -504,6 +524,7 @@ async function publish(): Promise<void> {
 .theme-editor__tree { padding: var(--space-4); }
 .theme-editor__tree p { color: var(--el-text-color-regular); font-size: 12px; font-weight: 600; margin: var(--space-3) 0 var(--space-2); }
 .theme-editor__tree p:first-child { margin-top: 0; }
+.theme-editor__tree-children { padding-left: var(--space-3); }
 .theme-editor__canvas { display: grid; gap: var(--space-4); }
 .theme-editor__preview-card { background: var(--app-surface); border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base); box-shadow: var(--el-box-shadow-light); padding: var(--space-4); }
 .theme-editor__preview-card header { justify-content: space-between; margin-bottom: var(--space-4); }

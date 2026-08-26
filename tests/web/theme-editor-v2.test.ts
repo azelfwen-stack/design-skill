@@ -1,9 +1,17 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
+import { ID_INJECTION_KEY, ZINDEX_INJECTION_KEY } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createServer, type ViteDevServer } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { COMPONENT_DEFINITIONS } from '../../packages/contracts/src/components.js'
 import { themeDefaults } from '../../packages/contracts/src/theme.js'
 import { useEditorStore } from '../../apps/web/src/stores/editor.js'
+
+let server: ViteDevServer
 
 const themeSchemaResponse = {
   schemaVersion: 2 as const,
@@ -16,6 +24,20 @@ const themeSchemaResponse = {
 }
 
 describe('Theme editor v2', () => {
+  beforeAll(async () => {
+    server = await createServer({
+      appType: 'custom',
+      configFile: false,
+      plugins: [vue()],
+      root: resolve('.'),
+      server: { fs: { strict: false }, hmr: false, middlewareMode: true },
+    })
+  })
+
+  afterAll(async () => {
+    await server?.close()
+  })
+
   beforeEach(() => {
     setActivePinia(createPinia())
   })
@@ -96,4 +118,60 @@ describe('Theme editor v2', () => {
     expect(source).toContain('selectedThemeSection.fields')
     expect(source).not.toContain('主按钮背景色<SdColorField')
   })
+
+  it('renders all four package workspace groups with their second-level items before any root navigation click', async () => {
+    const html = await renderPackageEditor('components')
+    const navigation = html.match(/<nav[^>]*aria-label="资产树"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? ''
+
+    for (const label of ['全局 Token', '基础组件', '图标映射', '页面模式']) {
+      expect(navigation).toContain(label)
+    }
+    for (const label of ['颜色', '间距', '形状', '组件默认值', '按钮', '输入框', 'education-icons@0.1.0', 'ListPage@0.1.0']) {
+      expect(navigation).toContain(label)
+    }
+    expect(navigation).toMatch(/class="sd-tree-item is-active"[^>]*>[\s\S]*?基础组件[\s\S]*?<\/button>/)
+    expect(navigation).toMatch(/class="sd-tree-item is-active"[^>]*>[\s\S]*?按钮[\s\S]*?<\/button>/)
+  })
 })
+
+async function renderPackageEditor(selectedWorkspaceSection: 'components' | 'icons' | 'patterns' | 'tokens'): Promise<string> {
+  const { default: ThemeEditorPage } = await server.ssrLoadModule('/apps/web/src/pages/ThemeEditorPage.vue')
+  const { useEditorStore: useViteEditorStore } = await server.ssrLoadModule('/apps/web/src/stores/editor.ts')
+  const pinia = createPinia()
+  const store = useViteEditorStore(pinia)
+
+  store.setThemePackageDraft({
+    baseVersion: '0.1.0',
+    baseTheme: themeDefaults,
+    dependencies: {
+      baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+      iconMap: { assetKey: 'education-icons', version: '0.1.0' },
+      pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
+    },
+    draftId: 'theme-package-draft:navigation',
+    isBase: false,
+    payload: {
+      baseComponent: { assetKey: '@org/ui-vue', version: '0.1.0' },
+      baseComponentOverrides: {},
+      iconMap: { assetKey: 'education-icons', version: '0.1.0' },
+      pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
+      theme: themeDefaults,
+    },
+    revision: 1,
+    sourceThemeKey: 'education-admin-base',
+    sourceThemeVersion: '0.1.0',
+    themeKey: 'teaching-ops',
+    themeName: '教研运营主题',
+    updatedAt: '2026-08-26 10:00:00',
+  })
+  store.componentSchemas = [...COMPONENT_DEFINITIONS]
+  store.themeSchema = themeSchemaResponse
+  store.selectedComponentId = 'AppButton'
+  store.selectedWorkspaceSection = selectedWorkspaceSection
+
+  const app = createSSRApp(ThemeEditorPage, { draftId: store.draftId })
+  app.use(pinia)
+  app.provide(ID_INJECTION_KEY, { current: 0, prefix: 1024 })
+  app.provide(ZINDEX_INJECTION_KEY, { current: 0 })
+  return renderToString(app)
+}
