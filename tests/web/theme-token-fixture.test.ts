@@ -34,6 +34,17 @@ describe('theme token fixture', () => {
     expect(html).toContain('影响 5 个组件')
   })
 
+  it('applies one bounded width and Theme-driven height contract to all four visible colors AppButtons', async () => {
+    const html = await renderFixture('colors', ['AppButton'])
+    const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
+    const sizedButtons = html.match(/<button[^>]*theme-token-fixture__color-button[^>]*>/g) ?? []
+    const sizingRule = source.match(/\.theme-token-fixture__color-button\.app-button\s*\{([^}]*)\}/)?.[1] ?? ''
+
+    expect(sizedButtons).toHaveLength(4)
+    expect(sizingRule).toContain('width: 72px')
+    expect(sizingRule).toContain('--sd-button-height: var(--theme-component-app-button-height, 32px)')
+  })
+
   it('uses the real runtime Schema component names in the colors impact footer', async () => {
     const impacts = [...new Set(themeSchema.colors.fields.flatMap((field) => field.impacts))]
     const html = await renderFixture('colors', impacts)
@@ -56,7 +67,7 @@ describe('theme token fixture', () => {
     const source = await readFile(resolve('apps/web/src/preview/ThemeTokenFixture.vue'), 'utf8')
     const html = await renderFixture('spacing', ['AppButton', 'AppInput', 'AppSelect', 'AppTable', 'AppDialog'])
 
-    expect(source).toContain('<AppButton type="primary" disabled>信息</AppButton>')
+    expect(source).toContain('<AppButton class="theme-token-fixture__color-button" type="primary" disabled>信息</AppButton>')
     expect(source).toContain('<AppInput model-value="" placeholder="辅助文本 Token" />')
     expect(source).toContain('<AppSelect open model-value="course" :options="options" />')
     expect(html).toContain('app-dialog--preview')

@@ -35,7 +35,7 @@ const rows = [
 <template>
   <section class="theme-token-fixture" :class="`theme-token-fixture--${section}`" :style="previewStyle">
     <div v-if="section === 'colors'" class="theme-token-fixture__grid">
-      <article aria-label="AppButton"><h3>AppButton</h3><AppButton type="primary">确认</AppButton><span class="theme-token-fixture__success-action"><AppButton type="primary">成功</AppButton></span><AppButton type="danger">删除</AppButton><AppButton type="primary" disabled>信息</AppButton></article>
+      <article aria-label="AppButton"><h3>AppButton</h3><AppButton class="theme-token-fixture__color-button" type="primary">确认</AppButton><span class="theme-token-fixture__success-action"><AppButton class="theme-token-fixture__color-button" type="primary">成功</AppButton></span><AppButton class="theme-token-fixture__color-button" type="danger">删除</AppButton><AppButton class="theme-token-fixture__color-button" type="primary" disabled>信息</AppButton></article>
       <article aria-label="AppInput"><h3>AppInput</h3><AppInput focused model-value="主题草稿" placeholder="请输入名称" /><AppInput model-value="" placeholder="辅助文本 Token" /></article>
       <article aria-label="AppSelect"><h3>AppSelect</h3><AppSelect open model-value="research" :options="options" /><span class="theme-token-fixture__warning-select"><AppSelect model-value="course" :options="options" /></span></article>
       <article aria-label="AppTable"><h3>AppTable</h3><AppTable :columns="columns" :hover-row-index="0" :rows="rows" /></article>
@@ -75,6 +75,7 @@ const rows = [
 .theme-token-fixture__spacing article > :not(h3), .theme-token-fixture__button-states article { align-items: center; display: flex; flex-wrap: wrap; gap: var(--theme-spacing-md, var(--space-3)); }
 .theme-token-fixture h3 { color: var(--theme-color-text-regular, var(--el-text-color-regular)); font-size: 12px; margin: 0; }
 .theme-token-fixture__impact { color: var(--theme-color-text-secondary, var(--el-text-color-regular)); font-size: 12px; }
+.theme-token-fixture__color-button.app-button { --sd-button-height: var(--theme-component-app-button-height, 32px); width: 72px; }
 .theme-token-fixture__success-action { --sd-button-primary-color: var(--theme-color-success); }
 .theme-token-fixture__warning-select { --sd-select-border-color: var(--theme-color-warning); display: block; }
 .theme-token-fixture__compact-action { --sd-button-icon-gap: var(--theme-spacing-xs); }
