@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COMPONENT_DEFINITIONS } from '../../packages/contracts/src/components.js'
+import { validateDraft } from '../../apps/web/src/services/api.js'
 import { useEditorStore } from '../../apps/web/src/stores/editor.js'
 
 describe('theme editor store', () => {
@@ -198,5 +199,20 @@ describe('theme editor store', () => {
       pagePattern: { assetKey: 'ListPage', version: '0.1.0' },
     })
     expect(editor.hasUnsavedChanges).toBe(false)
+  })
+
+  it('does not declare a JSON content type for the empty draft validation request', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(JSON.stringify({ valid: true })))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    await validateDraft('theme-package-draft:publish')
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/drafts/theme-package-draft%3Apublish/validate',
+      expect.objectContaining({
+        headers: { 'x-actor-id': 'demo-admin' },
+        method: 'POST',
+      }),
+    )
   })
 })

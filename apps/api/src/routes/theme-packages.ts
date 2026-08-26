@@ -16,6 +16,7 @@ type ThemePackageRow = {
   source_theme_key: string | null
   source_theme_version: string | null
   latest_published_version: string | null
+  latest_published_version_id: string | null
   latest_manifest_json: string | null
   latest_draft_id: string | null
   latest_draft_payload_json: string | null
@@ -57,6 +58,11 @@ export function registerThemePackageRoutes(server: FastifyInstance, db: AssetPla
           WHERE latest.theme_package_id = theme_packages.id AND latest.status = 'published'
           ORDER BY latest.created_at DESC, latest.version DESC LIMIT 1
         ) AS latest_published_version,
+        (
+          SELECT id FROM theme_package_versions latest
+          WHERE latest.theme_package_id = theme_packages.id AND latest.status = 'published'
+          ORDER BY latest.created_at DESC, latest.version DESC LIMIT 1
+        ) AS latest_published_version_id,
         (
           SELECT manifest_json FROM theme_package_versions latest
           WHERE latest.theme_package_id = theme_packages.id AND latest.status = 'published'
@@ -230,6 +236,7 @@ function toThemePackageSummary(row: ThemePackageRow) {
     sourceThemeKey: row.source_theme_key,
     sourceThemeVersion: row.source_theme_version,
     latestPublishedVersion: row.latest_published_version,
+    latestPublishedVersionId: row.latest_published_version_id,
     latestDraftId: row.latest_draft_id,
     draftCount: row.draft_count,
     lastUpdated: row.last_updated,

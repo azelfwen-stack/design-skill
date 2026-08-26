@@ -30,6 +30,7 @@ describe('theme package routes', () => {
       sourceThemeKey: null,
       sourceThemeVersion: null,
       latestPublishedVersion: '0.1.0',
+      latestPublishedVersionId: 'theme-package-version:education-admin-base:0.1.0',
       latestDraftId: null,
       draftCount: 0,
       referenceCount: 0,
@@ -39,7 +40,7 @@ describe('theme package routes', () => {
     })
     expect(Object.keys(items[0]).sort()).toEqual([
       'id', 'key', 'name', 'isBase', 'sourceThemeKey', 'sourceThemeVersion',
-      'latestPublishedVersion', 'latestDraftId', 'draftCount', 'lastUpdated',
+      'latestPublishedVersion', 'latestPublishedVersionId', 'latestDraftId', 'draftCount', 'lastUpdated',
       'referenceCount', 'baseComponent', 'iconMap', 'pagePattern',
     ].sort())
   })

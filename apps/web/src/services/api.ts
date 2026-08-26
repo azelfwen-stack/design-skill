@@ -51,6 +51,7 @@ export type ThemePackageSummary = {
   lastUpdated: string | null
   latestDraftId: string | null
   latestPublishedVersion: string | null
+  latestPublishedVersionId: string | null
   name: string
   pagePattern: ThemePackageDependency | null
   referenceCount: number
@@ -88,6 +89,7 @@ export type PublishedThemeVersion = {
 
 export type ProfileManifest = {
   assets: Array<{ assetKey: string; assetVersionId: string; version: string }>
+  themePackageVersionId?: string
 }
 
 export type ProfileSummary = {
@@ -147,6 +149,12 @@ export type ProfileAssetSelection = {
   themeVersionId: string
 }
 
+export type ProfileThemePackageSelection = {
+  themePackageVersionId: string
+}
+
+export type ProfileSelection = ProfileAssetSelection | ProfileThemePackageSelection
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -167,7 +175,7 @@ export async function listAssets(filters: { status?: string; type?: string } = {
   return response.items
 }
 
-export async function listThemePackages(scope: 'all' | 'base' | 'mine' = 'all'): Promise<ThemePackageSummary[]> {
+export async function listThemePackages(scope: 'all' | 'base' = 'all'): Promise<ThemePackageSummary[]> {
   const response = await request<{ items: ThemePackageSummary[] }>(`/api/v1/theme-packages?scope=${scope}`)
   return response.items
 }
@@ -263,7 +271,7 @@ export function createProfile(profileKey: string, name: string): Promise<{ profi
 export function saveProfileDraft(
   profileId: string,
   revision: number,
-  selection: ProfileAssetSelection,
+  selection: ProfileSelection,
 ): Promise<ProfileDraftResponse> {
   return request(`/api/v1/profiles/${encodeURIComponent(profileId)}/draft`, {
     body: JSON.stringify({ ...selection, revision }),
@@ -297,7 +305,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
     headers: {
-      'content-type': 'application/json',
+      ...(options.body === undefined || options.body === null ? {} : { 'content-type': 'application/json' }),
       'x-actor-id': 'demo-admin',
       ...options.headers,
     },

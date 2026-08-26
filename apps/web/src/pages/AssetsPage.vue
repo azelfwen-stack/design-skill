@@ -91,6 +91,10 @@ function openCreateDialog(theme?: ThemePackageSummary): void {
 function navigateToDraft(draftId: string): void {
   window.location.hash = `#/editor/theme/${draftId}`
 }
+
+function navigateToProfileCreate(): void {
+  window.location.hash = '#/profiles/new'
+}
 </script>
 
 <template>
@@ -103,7 +107,7 @@ function navigateToDraft(draftId: string): void {
           <p>以主题为单位管理 Token、基础组件和锁定依赖</p>
         </div>
         <div class="assets-page__header-actions">
-          <AppButton @click="window.location.hash = '#/profiles/new'">Design Profile</AppButton>
+          <AppButton @click="navigateToProfileCreate">Design Profile</AppButton>
           <AppButton type="primary" @click="openCreateDialog()">新建主题</AppButton>
         </div>
       </header>

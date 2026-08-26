@@ -7,7 +7,7 @@ import * as editorModule from '../../apps/web/src/stores/editor.js'
 type ThemePackageApi = {
   copyThemePackage?: (themeKey: string, input: { baseVersion: string; key: string; name: string }) => Promise<unknown>
   createThemePackageDraft?: (themeKey: string, baseVersion: string) => Promise<unknown>
-  listThemePackages?: (scope?: 'all' | 'base' | 'mine') => Promise<unknown[]>
+  listThemePackages?: (scope?: 'all' | 'base') => Promise<unknown[]>
 }
 
 const api = apiModule as ThemePackageApi
@@ -28,6 +28,7 @@ describe('Theme package library client', () => {
       lastUpdated: '2026-08-25 10:00:00',
       latestDraftId: null,
       latestPublishedVersion: '0.1.0',
+      latestPublishedVersionId: 'theme-package-version:education-admin-base:0.1.0',
       name: '教育管理基础主题',
       referenceCount: 1,
       sourceThemeKey: null,
@@ -103,6 +104,8 @@ describe('Theme package library client', () => {
     expect(source).not.toContain("selectedScope.value !== 'mine'")
     expect(source).not.toContain('listAssets')
     expect(source).not.toContain('selectedType')
+    expect(source).toContain('@click="navigateToProfileCreate"')
+    expect(source).not.toContain('@click="window.location.hash')
   })
 
   it('wires every package draft to the four workspace sections and read-only dependency cards', async () => {
